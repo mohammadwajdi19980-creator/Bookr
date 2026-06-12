@@ -1,0 +1,9046 @@
+package com.bookr.prototype.screens;
+
+import com.bookr.prototype.ScreenSpec;
+import com.bookr.prototype.ui.BookrUi;
+import com.bookr.prototype.BookrPrototypeApp;
+import com.bookr.prototype.BookrData;
+
+import javax.swing.*;
+import javax.swing.border.LineBorder;
+import javax.swing.event.AncestorEvent;
+import javax.swing.event.AncestorListener;
+import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.List;
+import java.util.ArrayList;
+
+public final class BookrScreens {
+    private static java.io.File selectedUploadFile;
+    private static SwingWorker<BookrData.Book, String> activeWorker;
+    private static BookrData.NotificationItem selectedNotification;
+
+    // Stage 6 Quiz & Visual States
+    private static java.util.List<QuizQuestion> currentQuizQuestions = new java.util.ArrayList<>();
+    private static int[] userAnswers = new int[0];
+    private static boolean[] questionFlagged = new boolean[0];
+    private static int timeLeftLimitSeconds = 900;
+    private static int timeSpentSeconds = 0;
+    private static DiagramData currentDiagramData = new DiagramData();
+
+    // Settings UI Fields
+    private static JComboBox<String> settingsLanguageCombo;
+    private static JComboBox<String> settingsStartPageCombo;
+    private static JCheckBox settingsAutoSaveCheck;
+    
+    private static JTextField settingsZoomField;
+    private static JComboBox<String> settingsReadingModeCombo;
+    private static JCheckBox settingsShowThumbnailsCheck;
+    private static JCheckBox settingsAutoOpenCheck;
+    private static JCheckBox settingsTextbookOnlyCheck;
+    
+    private static JComboBox<String> settingsAiProviderCombo;
+    private static JPasswordField settingsGeminiKeyField;
+    private static JPasswordField settingsOpenaiKeyField;
+    private static JPasswordField settingsAnthropicKeyField;
+    private static JTextField settingsGeminiUrlField;
+    private static JTextField settingsOpenaiUrlField;
+    private static JTextField settingsAnthropicUrlField;
+    private static JCheckBox settingsUseProcessingServiceCheck;
+    private static JTextField settingsProcessingServiceUrlField;
+    
+    private static JCheckBox settingsNotifProcessingCheck;
+    private static JCheckBox settingsNotifAiActivityCheck;
+    private static JCheckBox settingsNotifRemindersCheck;
+    private static JCheckBox settingsNotifSystemCheck;
+    
+    private static JTextField settingsWorkspacePathField;
+    
+    private static JTextField settingsRecoveryAnswerField;
+    
+    private static JTextField settingsProfileNameField;
+    private static JTextField settingsProfileUserField;
+
+    public static class QuizQuestion {
+        public String questionText;
+        public String[] choices;
+        public int correctAnswerIndex;
+        public String referenceText;
+        public String explanation;
+
+        public QuizQuestion(String text, String[] choices, int correctIdx, String refText, String explanation) {
+            this.questionText = text;
+            this.choices = choices;
+            this.correctAnswerIndex = correctIdx;
+            this.referenceText = refText;
+            this.explanation = explanation;
+        }
+    }
+
+    public static class DiagramNode {
+        public String id;
+        public String label;
+        public int x;
+        public int y;
+        public int width;
+        public int height;
+        public String colorHex;
+        
+        public DiagramNode(String id, String label, int x, int y, int width, int height, String colorHex) {
+            this.id = id;
+            this.label = label;
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+            this.colorHex = colorHex;
+        }
+    }
+    
+    public static class DiagramEdge {
+        public String fromNodeId;
+        public String toNodeId;
+        public String label;
+        
+        public DiagramEdge(String from, String to, String label) {
+            this.fromNodeId = from;
+            this.toNodeId = to;
+            this.label = label;
+        }
+    }
+    
+    public static class DiagramData {
+        public java.util.List<DiagramNode> nodes = new java.util.ArrayList<>();
+        public java.util.List<DiagramEdge> edges = new java.util.ArrayList<>();
+    }
+
+    private BookrScreens() {
+    }
+
+    public static JPanel create(ScreenSpec spec) {
+        return switch (spec.number()) {
+            case 1 -> startup();
+            case 2 -> auth("login");
+            case 3 -> auth("register");
+            case 4 -> auth("password_reset");
+            case 5 -> profile();
+            case 6 -> dashboard("Dashboard");
+            case 7 -> upload();
+            case 8 -> processingProgress();
+            case 9 -> processingFailed();
+            case 10 -> bookDetails();
+            case 11 -> mainPdfReader(false);
+            case 12 -> autoGeneratedIndex();
+            case 13 -> mainPdfReader(true);
+            case 14 -> searchInside();
+            case 15 -> visualViewer();
+            case 16 -> aiScreen("Explain");
+            case 17 -> aiScreen("Ask Chat");
+            case 18 -> aiScreen("Summarize");
+            case 19 -> quizSetup();
+            case 20 -> quizTaking();
+            case 21 -> quizResults();
+            case 22 -> generateVisual();
+            case 23 -> contextScopeSelection();
+            case 24 -> notificationsPanel();
+            case 25 -> generalSettings();
+            case 26 -> emptyStates();
+            case 28 -> recentBooks();
+            case 29 -> dropdownMenuDemo();
+            case 27 -> dashboard("Library");
+            default -> placeholder(spec);
+        };
+    }
+
+    private static JPanel startup() {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(BookrUi.COLOR_BG);
+
+        // Simple Window Bar at Top
+        panel.add(simpleWindowBar("Bookr"), BorderLayout.NORTH);
+
+        // Center Content Box (Vertical alignment)
+        JPanel centerPanel = new JPanel(new GridBagLayout());
+        centerPanel.setBackground(BookrUi.COLOR_BG);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.insets = new Insets(10, 10, 10, 10);
+        gbc.anchor = GridBagConstraints.CENTER;
+
+        // Logo Visual
+        ImageIcon logoIcon = BookrUi.getLogo(96, 96);
+        if (logoIcon != null) {
+            JLabel logoLabel = new JLabel(logoIcon);
+            logoLabel.setHorizontalAlignment(SwingConstants.CENTER);
+            centerPanel.add(logoLabel, gbc);
+            gbc.gridy++;
+        }
+
+        // "Bookr" Title
+        JLabel appTitle = BookrUi.label("Bookr", BookrUi.FONT_TITLE, BookrUi.COLOR_TEXT);
+        centerPanel.add(appTitle, gbc);
+
+        // Subtitle
+        gbc.gridy++;
+        JLabel appSubtitle = BookrUi.label("AI Study Assistant", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_MUTED);
+        centerPanel.add(appSubtitle, gbc);
+
+        // Progress Bar (starts at 0.0, will animate)
+        gbc.gridy++;
+        gbc.insets = new Insets(20, 10, 10, 10);
+        JProgressBar bar = BookrUi.progressBar(0.0);
+        centerPanel.add(bar, gbc);
+
+        // Status Label
+        gbc.gridy++;
+        gbc.insets = new Insets(10, 10, 10, 10);
+        JLabel statusLabel = BookrUi.label("Initializing local workspace...", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        centerPanel.add(statusLabel, gbc);
+
+        // Version Label
+        gbc.gridy++;
+        gbc.insets = new Insets(120, 10, 10, 10); // Push it down towards the bottom
+        JLabel versionLabel = BookrUi.label("Version 1.0 Prototype", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+        centerPanel.add(versionLabel, gbc);
+
+        panel.add(centerPanel, BorderLayout.CENTER);
+
+        // Create Timer for functional progress animation
+        Timer timer = new Timer(30, null);
+        timer.addActionListener(e -> {
+            int val = bar.getValue();
+            if (val < 100) {
+                bar.setValue(val + 1);
+
+                // Dynamically update status label based on progress
+                if (val < 20) {
+                    statusLabel.setText("Initializing local workspace...");
+                } else if (val < 45) {
+                    statusLabel.setText("Loading database...");
+                } else if (val < 80) {
+                    statusLabel.setText("Loading processing engine...");
+                } else {
+                    statusLabel.setText("Starting Bookr...");
+                }
+            } else {
+                timer.stop();
+                // Transition based on active session
+                SwingUtilities.invokeLater(() -> {
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        var data = BookrData.getInstance();
+                        if (data.getCurrentUser() != null) {
+                            BookrPrototypeApp.getInstance().selectScreen(6); // Switch to Dashboard
+                        } else {
+                            BookrPrototypeApp.getInstance().selectScreen(2); // Switch to Login
+                        }
+                    }
+                });
+            }
+        });
+
+        // Add ancestor listener to manage timer state when panel becomes visible
+        panel.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                bar.setValue(0);
+                statusLabel.setText("Initializing local workspace...");
+                timer.start();
+            }
+
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {
+                timer.stop();
+            }
+
+            @Override
+            public void ancestorMoved(AncestorEvent event) {
+            }
+        });
+
+        return panel;
+    }
+
+    private static JPanel auth(String mode) {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(BookrUi.COLOR_BG);
+        panel.add(simpleWindowBar("Bookr"), BorderLayout.NORTH);
+
+        // Center container with GridBagLayout to center the cards
+        JPanel container = new JPanel(new GridBagLayout());
+        container.setBackground(BookrUi.COLOR_BG);
+
+        // GridBagConstraints for cards
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(0, 17, 0, 17);
+        gbc.gridy = 0;
+
+        // Left Card (Form Panel)
+        JPanel leftCard = BookrUi.cardPanel();
+        leftCard.setLayout(new GridBagLayout());
+        leftCard.setPreferredSize(new Dimension(430, 580));
+        GridBagConstraints fGbc = new GridBagConstraints();
+        fGbc.gridx = 0;
+        fGbc.gridy = 0;
+        fGbc.fill = GridBagConstraints.HORIZONTAL;
+        fGbc.insets = new Insets(5, 0, 5, 0);
+        fGbc.weightx = 1.0;
+
+        // Right Card (Info Panel)
+        JPanel rightCard = BookrUi.cardPanel();
+        rightCard.setLayout(new GridBagLayout());
+        rightCard.setPreferredSize(new Dimension(330, 580));
+        GridBagConstraints iGbc = new GridBagConstraints();
+        iGbc.gridx = 0;
+        iGbc.gridy = 0;
+        iGbc.fill = GridBagConstraints.HORIZONTAL;
+        iGbc.insets = new Insets(10, 0, 10, 0);
+        iGbc.weightx = 1.0;
+
+        // Add Logo inside left Card
+        ImageIcon formLogo = BookrUi.getLogo(42, 42);
+        if (formLogo != null) {
+            JLabel logoLbl = new JLabel(formLogo);
+            logoLbl.setHorizontalAlignment(SwingConstants.LEFT);
+            leftCard.add(logoLbl, fGbc);
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 10, 0);
+        }
+
+        if (mode.equals("login")) {
+            // Form title
+            JLabel formTitle = BookrUi.label("Login", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+            leftCard.add(formTitle, fGbc);
+
+            // Subtitle
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 15, 0);
+            JLabel formSub = BookrUi.label("Study smarter with your AI textbook tutor.", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+            leftCard.add(formSub, fGbc);
+
+            // Username Label and Field
+            fGbc.gridy++;
+            fGbc.insets = new Insets(5, 0, 2, 0);
+            leftCard.add(BookrUi.label("Username", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fGbc);
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 12, 0);
+            JTextField userField = BookrUi.placeholderField("Enter your username");
+            leftCard.add(userField, fGbc);
+
+            // Password Label and Field
+            fGbc.gridy++;
+            fGbc.insets = new Insets(5, 0, 2, 0);
+            leftCard.add(BookrUi.label("Password", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fGbc);
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 15, 0);
+            JPasswordField passField = BookrUi.placeholderPasswordField("Enter your password");
+            leftCard.add(passField, fGbc);
+
+            // Remember Me
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 15, 0);
+            JCheckBox rememberMe = new JCheckBox("Remember me");
+            rememberMe.setFont(BookrUi.FONT_BODY);
+            rememberMe.setForeground(BookrUi.COLOR_TEXT);
+            rememberMe.setBackground(Color.WHITE);
+            leftCard.add(rememberMe, fGbc);
+
+            // Login Error inline label
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 8, 0);
+            JLabel loginError = BookrUi.label("", BookrUi.FONT_SMALL, BookrUi.COLOR_DANGER);
+            loginError.setHorizontalAlignment(SwingConstants.CENTER);
+            leftCard.add(loginError, fGbc);
+
+            // Login Button
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 15, 0);
+            JButton loginBtn = BookrUi.primaryButton("Login");
+            loginBtn.addActionListener(e -> {
+                String username = userField.getText().trim();
+                String password = new String(passField.getPassword());
+                if (username.isEmpty() || password.isEmpty()) {
+                    loginError.setText("Please fill in all fields.");
+                    return;
+                }
+                var user = BookrData.getInstance().authenticate(username, password);
+                if (user != null) {
+                    loginError.setText("");
+                    userField.setText("");
+                    passField.setText("");
+                    
+                    var data = BookrData.getInstance();
+                    data.rememberMe = rememberMe.isSelected();
+                    data.rememberMeUsername = rememberMe.isSelected() ? username : "";
+                    data.setCurrentUser(user);
+                    data.save();
+                    
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        BookrPrototypeApp.getInstance().selectScreen(6); // Switch to Dashboard
+                    }
+                } else {
+                    loginError.setText("Invalid username or password.");
+                    passField.setText("");
+                }
+            });
+            leftCard.add(loginBtn, fGbc);
+
+            // Links container (Create new account / Forgot password)
+            fGbc.gridy++;
+            fGbc.insets = new Insets(10, 0, 0, 0);
+            JPanel linksPanel = new JPanel(new BorderLayout());
+            linksPanel.setBackground(Color.WHITE);
+
+            JLabel createAccountLink = createLink("Create new account");
+            createAccountLink.addMouseListener(new java.awt.event.MouseAdapter() {
+                public void mouseClicked(java.awt.event.MouseEvent evt) {
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        BookrPrototypeApp.getInstance().selectScreen(3); // Switch to Register
+                    }
+                }
+            });
+
+            JLabel forgotPasswordLink = createLink("Forgot password?");
+            forgotPasswordLink.addMouseListener(new java.awt.event.MouseAdapter() {
+                public void mouseClicked(java.awt.event.MouseEvent evt) {
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        BookrPrototypeApp.getInstance().selectScreen(4); // Switch to Reset Password
+                    }
+                }
+            });
+
+            linksPanel.add(createAccountLink, BorderLayout.WEST);
+            linksPanel.add(forgotPasswordLink, BorderLayout.EAST);
+            leftCard.add(linksPanel, fGbc);
+
+        } else if (mode.equals("register")) {
+            // Form title
+            JLabel formTitle = BookrUi.label("Create Account", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+            leftCard.add(formTitle, fGbc);
+
+            // Full Name
+            fGbc.gridy++;
+            fGbc.insets = new Insets(4, 0, 2, 0);
+            leftCard.add(BookrUi.label("Full Name", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fGbc);
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 6, 0);
+            JTextField nameField = BookrUi.placeholderField("Enter your full name");
+            leftCard.add(nameField, fGbc);
+
+            // Username
+            fGbc.gridy++;
+            fGbc.insets = new Insets(4, 0, 2, 0);
+            leftCard.add(BookrUi.label("Username", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fGbc);
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 2, 0);
+            JTextField userField = BookrUi.placeholderField("Enter your username");
+            leftCard.add(userField, fGbc);
+            
+            // Username error inline label
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 6, 0);
+            JLabel userError = BookrUi.label(" ", BookrUi.FONT_SMALL, BookrUi.COLOR_DANGER);
+            leftCard.add(userError, fGbc);
+
+            // Password
+            fGbc.gridy++;
+            fGbc.insets = new Insets(4, 0, 2, 0);
+            leftCard.add(BookrUi.label("Password", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fGbc);
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 2, 0);
+            JPasswordField passField = BookrUi.placeholderPasswordField("Enter your password");
+            leftCard.add(passField, fGbc);
+
+            // Confirm Password
+            fGbc.gridy++;
+            fGbc.insets = new Insets(4, 0, 2, 0);
+            leftCard.add(BookrUi.label("Confirm Password", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fGbc);
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 2, 0);
+            JPasswordField confirmField = BookrUi.placeholderPasswordField("Confirm your password");
+            leftCard.add(confirmField, fGbc);
+
+            // Recovery Answer
+            fGbc.gridy++;
+            fGbc.insets = new Insets(4, 0, 2, 0);
+            leftCard.add(BookrUi.label("Security Question Answer (for recovery)", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fGbc);
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 2, 0);
+            JTextField recoveryField = BookrUi.placeholderField("Enter recovery question answer");
+            leftCard.add(recoveryField, fGbc);
+            
+            // Password error inline label
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 8, 0);
+            JLabel passError = BookrUi.label(" ", BookrUi.FONT_SMALL, BookrUi.COLOR_DANGER);
+            leftCard.add(passError, fGbc);
+
+            // Checkbox
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 10, 0);
+            JCheckBox localCheck = new JCheckBox("Create local account on this device");
+            localCheck.setFont(BookrUi.FONT_BODY);
+            localCheck.setForeground(BookrUi.COLOR_TEXT);
+            localCheck.setBackground(Color.WHITE);
+            localCheck.setSelected(true);
+            leftCard.add(localCheck, fGbc);
+
+            // Create Account Button
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 10, 0);
+            JButton registerBtn = BookrUi.primaryButton("Create Account");
+            registerBtn.addActionListener(e -> {
+                String fullName = nameField.getText().trim();
+                String username = userField.getText().trim();
+                String password = new String(passField.getPassword());
+                String confirm = new String(confirmField.getPassword());
+                String recovery = recoveryField.getText().trim();
+
+                userError.setText(" ");
+                passError.setText(" ");
+
+                if (fullName.isEmpty() || username.isEmpty() || password.isEmpty() || confirm.isEmpty() || recovery.isEmpty()) {
+                    passError.setText("Please fill in all fields.");
+                    return;
+                }
+                if (password.length() < 8) {
+                    passError.setText("Password must be at least 8 characters.");
+                    return;
+                }
+                if (!password.equals(confirm)) {
+                    passError.setText("Passwords do not match.");
+                    return;
+                }
+
+                boolean success = BookrData.getInstance().registerUser(username, password, fullName, recovery);
+                if (success) {
+                    JOptionPane.showMessageDialog(panel, "Account created successfully! Please login.", "Success", JOptionPane.INFORMATION_MESSAGE);
+                    nameField.setText("");
+                    userField.setText("");
+                    passField.setText("");
+                    confirmField.setText("");
+                    recoveryField.setText("");
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        BookrPrototypeApp.getInstance().selectScreen(2); // Switch to Login
+                    }
+                } else {
+                    userError.setText("Username already exists.");
+                }
+            });
+            leftCard.add(registerBtn, fGbc);
+
+            // Back to Login Link
+            fGbc.gridy++;
+            fGbc.insets = new Insets(8, 0, 0, 0);
+            JLabel loginLink = createLink("Already have an account? Login");
+            loginLink.setHorizontalAlignment(SwingConstants.CENTER);
+            loginLink.addMouseListener(new java.awt.event.MouseAdapter() {
+                public void mouseClicked(java.awt.event.MouseEvent evt) {
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        BookrPrototypeApp.getInstance().selectScreen(2); // Switch to Login
+                    }
+                }
+            });
+            leftCard.add(loginLink, fGbc);
+
+        } else if (mode.equals("password_reset")) {
+            // Form title
+            JLabel formTitle = BookrUi.label("Reset Password", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+            leftCard.add(formTitle, fGbc);
+
+            // Stepper/Subtitle
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 10, 0);
+            JLabel stepLabel = BookrUi.label("Verify User & Answer Security Answer", BookrUi.FONT_SMALL, BookrUi.COLOR_PRIMARY);
+            leftCard.add(stepLabel, fGbc);
+
+            // Username
+            fGbc.gridy++;
+            fGbc.insets = new Insets(4, 0, 2, 0);
+            leftCard.add(BookrUi.label("Username", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fGbc);
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 6, 0);
+            JTextField userField = BookrUi.placeholderField("Enter your username");
+            leftCard.add(userField, fGbc);
+
+            // Recovery Answer
+            fGbc.gridy++;
+            fGbc.insets = new Insets(4, 0, 2, 0);
+            leftCard.add(BookrUi.label("Recovery Answer (Security Question Answer)", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fGbc);
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 6, 0);
+            JTextField recoveryField = BookrUi.placeholderField("Enter recovery question answer");
+            leftCard.add(recoveryField, fGbc);
+
+            // New Password
+            fGbc.gridy++;
+            fGbc.insets = new Insets(4, 0, 2, 0);
+            leftCard.add(BookrUi.label("New Password", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fGbc);
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 6, 0);
+            JPasswordField newPassField = BookrUi.placeholderPasswordField("Enter your new password");
+            leftCard.add(newPassField, fGbc);
+
+            // Confirm New Password
+            fGbc.gridy++;
+            fGbc.insets = new Insets(4, 0, 2, 0);
+            leftCard.add(BookrUi.label("Confirm New Password", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fGbc);
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 10, 0);
+            JPasswordField confirmNewPassField = BookrUi.placeholderPasswordField("Confirm your new password");
+            leftCard.add(confirmNewPassField, fGbc);
+
+            // Error banner
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 10, 0);
+            JLabel resetError = BookrUi.label(" ", BookrUi.FONT_SMALL, BookrUi.COLOR_DANGER);
+            leftCard.add(resetError, fGbc);
+
+            // Reset Password Button
+            fGbc.gridy++;
+            fGbc.insets = new Insets(0, 0, 10, 0);
+            JButton resetBtn = BookrUi.primaryButton("Reset Password");
+            resetBtn.addActionListener(e -> {
+                String username = userField.getText().trim();
+                String recovery = recoveryField.getText().trim();
+                String newPass = new String(newPassField.getPassword());
+                String confirm = new String(confirmNewPassField.getPassword());
+
+                resetError.setText(" ");
+
+                if (username.isEmpty() || recovery.isEmpty() || newPass.isEmpty() || confirm.isEmpty()) {
+                    resetError.setText("Please fill in all fields.");
+                    return;
+                }
+                if (newPass.length() < 8) {
+                    resetError.setText("Password must be at least 8 characters.");
+                    return;
+                }
+                if (!newPass.equals(confirm)) {
+                    resetError.setText("Passwords do not match.");
+                    return;
+                }
+
+                // Check user
+                var data = BookrData.getInstance();
+                BookrData.User target = null;
+                for (BookrData.User u : data.users) {
+                    if (u.username.equalsIgnoreCase(username)) {
+                        target = u;
+                        break;
+                    }
+                }
+
+                if (target == null) {
+                    resetError.setText("Username not found.");
+                    return;
+                }
+                if (!target.securityAnswer.equalsIgnoreCase(recovery)) {
+                    resetError.setText("Invalid recovery answer.");
+                    return;
+                }
+
+                target.password = newPass;
+                data.save();
+
+                JOptionPane.showMessageDialog(panel, "Password reset successfully!", "Success", JOptionPane.INFORMATION_MESSAGE);
+                userField.setText("");
+                recoveryField.setText("");
+                newPassField.setText("");
+                confirmNewPassField.setText("");
+                if (BookrPrototypeApp.getInstance() != null) {
+                    BookrPrototypeApp.getInstance().selectScreen(2); // Go to Login
+                }
+            });
+            leftCard.add(resetBtn, fGbc);
+
+            // Back to Login Link
+            fGbc.gridy++;
+            fGbc.insets = new Insets(8, 0, 0, 0);
+            JLabel loginLink = createLink("Back to Login");
+            loginLink.setHorizontalAlignment(SwingConstants.CENTER);
+            loginLink.addMouseListener(new java.awt.event.MouseAdapter() {
+                public void mouseClicked(java.awt.event.MouseEvent evt) {
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        BookrPrototypeApp.getInstance().selectScreen(2); // Switch to Login
+                    }
+                }
+            });
+            leftCard.add(loginLink, fGbc);
+        }
+
+        // Info Card (Right side)
+        JLabel infoTitle = BookrUi.label("Study smarter with", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_MUTED);
+        iGbc.gridy++;
+        rightCard.add(infoTitle, iGbc);
+
+        JLabel infoSub = BookrUi.label("your AI textbook tutor", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_PRIMARY);
+        iGbc.gridy++;
+        rightCard.add(infoSub, iGbc);
+
+        // Spacer
+        iGbc.gridy++;
+        rightCard.add(Box.createVerticalStrut(20), iGbc);
+
+        // Feature items
+        String[] features = {"Upload textbooks", "Ask AI questions", "Generate quizzes", "Summarize chapters"};
+        for (String feat : features) {
+            iGbc.gridy++;
+            iGbc.insets = new Insets(8, 0, 8, 0);
+            JPanel featureItem = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+            featureItem.setBackground(Color.WHITE);
+            JLabel checkIcon = BookrUi.label("✓", BookrUi.FONT_BODY_BOLD, new Color(22, 163, 74));
+            JLabel textLabel = BookrUi.label(feat, BookrUi.FONT_BODY, BookrUi.COLOR_TEXT);
+            featureItem.add(checkIcon);
+            featureItem.add(textLabel);
+            rightCard.add(featureItem, iGbc);
+        }
+
+        // Optional additional text for Register
+        if (mode.equals("register")) {
+            iGbc.gridy++;
+            iGbc.insets = new Insets(20, 0, 0, 0);
+            JLabel storeMsg = BookrUi.label("Your books, progress, and study history will be stored locally.", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+            rightCard.add(storeMsg, iGbc);
+        }
+
+        // Add cards to container
+        gbc.gridx = 0;
+        container.add(leftCard, gbc);
+        gbc.gridx = 1;
+        container.add(rightCard, gbc);
+
+        panel.add(container, BorderLayout.CENTER);
+
+        // Set correct footer
+        String footerText = mode.equals("password_reset") ? "This is a local account stored on this device." : "Bookr stores your study data locally on this device.";
+        panel.add(footer(footerText), BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private static JPanel simpleWindowBar(String title) {
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.setBackground(Color.WHITE);
+        bar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BookrUi.COLOR_BORDER));
+        bar.setPreferredSize(new Dimension(1600, 42));
+
+        JLabel titleLabel = BookrUi.label("  " + title, BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        JLabel winControls = BookrUi.label("—  □  ×  ", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+
+        bar.add(titleLabel, BorderLayout.WEST);
+        bar.add(winControls, BorderLayout.EAST);
+        return bar;
+    }
+
+    private static JPanel footer(String text) {
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.LEFT, 24, 8));
+        footer.setBackground(Color.WHITE);
+        footer.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, BookrUi.COLOR_BORDER));
+        footer.add(BookrUi.label(text, BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED));
+        return footer;
+    }
+
+    private static JLabel createLink(String text) {
+        JLabel link = new JLabel(text);
+        link.setFont(BookrUi.FONT_BODY_BOLD);
+        link.setForeground(BookrUi.COLOR_PRIMARY);
+        link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return link;
+    }
+
+    private static JPanel profile() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // 2-Column Grid Panel
+        JPanel grid = new JPanel(new GridLayout(1, 2, 20, 0));
+        grid.setBackground(BookrUi.COLOR_BG);
+
+        // Left Column (Account Info & Change Password)
+        JPanel leftCol = new JPanel();
+        leftCol.setBackground(BookrUi.COLOR_BG);
+        leftCol.setLayout(new BoxLayout(leftCol, BoxLayout.Y_AXIS));
+
+        // Card 1: Account Information
+        JPanel accCard = BookrUi.cardPanel();
+        accCard.setLayout(new GridBagLayout());
+        accCard.setMaximumSize(new Dimension(600, 200));
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(0, 0, 10, 0);
+
+        JLabel accTitle = BookrUi.label("Account Information", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        accCard.add(accTitle, gbc);
+
+        gbc.gridy++;
+        gbc.insets = new Insets(5, 0, 2, 0);
+        accCard.add(BookrUi.label("Full Name", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++;
+        gbc.insets = new Insets(0, 0, 10, 0);
+        JTextField nameField = BookrUi.placeholderField("Full Name");
+        accCard.add(nameField, gbc);
+
+        gbc.gridy++;
+        gbc.insets = new Insets(5, 0, 2, 0);
+        accCard.add(BookrUi.label("Username", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        // HBox for Username and Edit button
+        JPanel userRow = new JPanel(new BorderLayout(10, 0));
+        userRow.setBackground(Color.WHITE);
+        JTextField userField = BookrUi.placeholderField("Username");
+        JButton editBtn = BookrUi.secondaryButton("Edit");
+        userRow.add(userField, BorderLayout.CENTER);
+        userRow.add(editBtn, BorderLayout.EAST);
+        accCard.add(userRow, gbc);
+
+        leftCol.add(accCard);
+        leftCol.add(Box.createVerticalStrut(20));
+
+        // Card 2: Change Password
+        JPanel passCard = BookrUi.cardPanel();
+        passCard.setLayout(new GridBagLayout());
+        passCard.setMaximumSize(new Dimension(600, 280));
+        GridBagConstraints pGbc = new GridBagConstraints();
+        pGbc.gridx = 0;
+        pGbc.gridy = 0;
+        pGbc.fill = GridBagConstraints.HORIZONTAL;
+        pGbc.weightx = 1.0;
+        pGbc.insets = new Insets(0, 0, 10, 0);
+
+        JLabel passTitle = BookrUi.label("Change Password", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        passCard.add(passTitle, pGbc);
+
+        pGbc.gridy++;
+        pGbc.insets = new Insets(5, 0, 2, 0);
+        passCard.add(BookrUi.label("Current Password", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), pGbc);
+        pGbc.gridy++;
+        pGbc.insets = new Insets(0, 0, 10, 0);
+        JPasswordField currField = BookrUi.placeholderPasswordField("Current password");
+        passCard.add(currField, pGbc);
+
+        pGbc.gridy++;
+        pGbc.insets = new Insets(5, 0, 2, 0);
+        passCard.add(BookrUi.label("New Password", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), pGbc);
+        pGbc.gridy++;
+        pGbc.insets = new Insets(0, 0, 10, 0);
+        JPasswordField newField = BookrUi.placeholderPasswordField("New password");
+        passCard.add(newField, pGbc);
+
+        pGbc.gridy++;
+        pGbc.insets = new Insets(5, 0, 2, 0);
+        passCard.add(BookrUi.label("Confirm Password", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), pGbc);
+        pGbc.gridy++;
+        pGbc.insets = new Insets(0, 0, 0, 0);
+        JPasswordField confirmField = BookrUi.placeholderPasswordField("Confirm new password");
+        passCard.add(confirmField, pGbc);
+
+        leftCol.add(passCard);
+        leftCol.add(Box.createVerticalStrut(20));
+
+        // Right Column (Study Preferences)
+        JPanel prefCard = BookrUi.cardPanel();
+        prefCard.setLayout(new GridBagLayout());
+        GridBagConstraints rGbc = new GridBagConstraints();
+        rGbc.gridx = 0;
+        rGbc.gridy = 0;
+        rGbc.fill = GridBagConstraints.HORIZONTAL;
+        rGbc.weightx = 1.0;
+        rGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel prefTitle = BookrUi.label("Study Preferences", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        prefCard.add(prefTitle, rGbc);
+
+        rGbc.gridy++;
+        rGbc.insets = new Insets(5, 0, 5, 0);
+        prefCard.add(BookrUi.label("Default AI Mode", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), rGbc);
+        rGbc.gridy++;
+        rGbc.insets = new Insets(0, 0, 15, 0);
+        JComboBox<String> aiCombo = new JComboBox<>(new String[]{"Balanced (Recommended)", "Detailed", "Concise", "Custom"});
+        aiCombo.setFont(BookrUi.FONT_BODY);
+        aiCombo.setBackground(Color.WHITE);
+        prefCard.add(aiCombo, rGbc);
+
+        rGbc.gridy++;
+        rGbc.insets = new Insets(5, 0, 5, 0);
+        prefCard.add(BookrUi.label("Default Book Opening Behavior", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), rGbc);
+        rGbc.gridy++;
+        rGbc.insets = new Insets(0, 0, 20, 0);
+        JComboBox<String> openCombo = new JComboBox<>(new String[]{"Open to last opened page", "Open from beginning"});
+        openCombo.setFont(BookrUi.FONT_BODY);
+        openCombo.setBackground(Color.WHITE);
+        prefCard.add(openCombo, rGbc);
+
+        rGbc.gridy++;
+        rGbc.insets = new Insets(5, 0, 8, 0);
+        JCheckBox check1 = new JCheckBox("Continue from last opened page");
+        check1.setFont(BookrUi.FONT_BODY);
+        check1.setForeground(BookrUi.COLOR_TEXT);
+        check1.setBackground(Color.WHITE);
+        check1.setSelected(true);
+        prefCard.add(check1, rGbc);
+
+        rGbc.gridy++;
+        rGbc.insets = new Insets(5, 0, 8, 0);
+        JCheckBox check2 = new JCheckBox("Use textbook-only AI responses by default");
+        check2.setFont(BookrUi.FONT_BODY);
+        check2.setForeground(BookrUi.COLOR_TEXT);
+        check2.setBackground(Color.WHITE);
+        check2.setSelected(true);
+        prefCard.add(check2, rGbc);
+
+        grid.add(leftCol);
+        grid.add(prefCard);
+        content.add(grid, BorderLayout.CENTER);
+
+        // Save & Cancel Buttons at Bottom
+        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        actionPanel.setBackground(BookrUi.COLOR_BG);
+        JButton saveBtn = BookrUi.primaryButton("Save Changes");
+        saveBtn.addActionListener(e -> {
+            String newName = nameField.getText().trim();
+            String newUsername = userField.getText().trim();
+            String currPass = new String(currField.getPassword());
+            String newPass = new String(newField.getPassword());
+            String confirmPass = new String(confirmField.getPassword());
+
+            if (newName.isEmpty() || newUsername.isEmpty()) {
+                JOptionPane.showMessageDialog(content, "Full Name and Username cannot be empty.", "Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            var data = BookrData.getInstance();
+            var curUser = data.getCurrentUser();
+            if (curUser == null) return;
+
+            // Check if username is changed and already taken
+            if (!newUsername.equalsIgnoreCase(curUser.username)) {
+                for (BookrData.User u : data.users) {
+                    if (u.username.equalsIgnoreCase(newUsername)) {
+                        JOptionPane.showMessageDialog(content, "Username already exists.", "Error", JOptionPane.ERROR_MESSAGE);
+                        return;
+                    }
+                }
+            }
+
+            // Check if password change is requested
+            if (!currPass.isEmpty() || !newPass.isEmpty() || !confirmPass.isEmpty()) {
+                if (!curUser.password.equals(currPass)) {
+                    JOptionPane.showMessageDialog(content, "Incorrect current password.", "Error", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+                if (newPass.length() < 8) {
+                    JOptionPane.showMessageDialog(content, "New password must be at least 8 characters.", "Error", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+                if (!newPass.equals(confirmPass)) {
+                    JOptionPane.showMessageDialog(content, "Passwords do not match.", "Error", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+                curUser.password = newPass;
+            }
+
+            // Save details
+            curUser.fullName = newName;
+            curUser.username = newUsername;
+            
+            // Preferences saving
+            data.aiMode = (String) aiCombo.getSelectedItem();
+            data.defaultOpenBehavior = (String) openCombo.getSelectedItem();
+            data.useTextbookOnlyResponse = check2.isSelected();
+            data.save();
+
+            JOptionPane.showMessageDialog(content, "Profile updated successfully!", "Success", JOptionPane.INFORMATION_MESSAGE);
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(6); // Switch back to Dashboard
+            }
+        });
+        JButton cancelBtn = BookrUi.secondaryButton("Cancel");
+        cancelBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(6); // Switch back to Dashboard
+            }
+        });
+
+        // Add spacing to Cancel button
+        JPanel btnSpacer = new JPanel();
+        btnSpacer.setBackground(BookrUi.COLOR_BG);
+        btnSpacer.add(saveBtn);
+        btnSpacer.add(Box.createHorizontalStrut(12));
+        btnSpacer.add(cancelBtn);
+        actionPanel.add(btnSpacer);
+        content.add(actionPanel, BorderLayout.SOUTH);
+
+        // Add ancestor listener to load current user details
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                var curUser = BookrData.getInstance().getCurrentUser();
+                if (curUser != null) {
+                    nameField.setText(curUser.fullName);
+                    userField.setText(curUser.username);
+                }
+                currField.setText("");
+                newField.setText("");
+                confirmField.setText("");
+                
+                var data = BookrData.getInstance();
+                aiCombo.setSelectedItem(data.aiMode);
+                openCombo.setSelectedItem(data.defaultOpenBehavior);
+                check2.setSelected(data.useTextbookOnlyResponse);
+            }
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {}
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        return BookrUi.createShell("Profile / Account Settings", "Settings", content);
+    }
+
+
+    private static JPanel dashboard(String mode) {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // 1. Content Toolbar (North)
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+
+        JLabel titleLabel = BookrUi.label(mode.equals("Library") ? "All Textbooks" : "My Textbooks", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        controls.setBackground(BookrUi.COLOR_BG);
+
+        JButton uploadBtn = BookrUi.primaryButton("Upload Textbook");
+        uploadBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(7); // Switch to Upload Textbook
+            }
+        });
+        controls.add(uploadBtn);
+
+        JComboBox<String> categoryCombo = new JComboBox<>(new String[]{"All Books", "Computer Science", "Mathematics", "Engineering"});
+        categoryCombo.setFont(BookrUi.FONT_BODY);
+        categoryCombo.setBackground(Color.WHITE);
+        controls.add(categoryCombo);
+
+        JComboBox<String> sortCombo = new JComboBox<>(new String[]{"Recently Opened", "Title A-Z", "Progress"});
+        sortCombo.setFont(BookrUi.FONT_BODY);
+        sortCombo.setBackground(Color.WHITE);
+        controls.add(sortCombo);
+
+        JButton refreshBtn = BookrUi.secondaryButton("Refresh");
+        controls.add(refreshBtn);
+
+        toolbar.add(controls, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // 2. Split Main Layout (Center)
+        JPanel splitPane = new JPanel(new BorderLayout(20, 0));
+        splitPane.setBackground(BookrUi.COLOR_BG);
+
+        // Left Grid of Books
+        JPanel booksGrid = new JPanel(new GridLayout(2, 3, 16, 16));
+        booksGrid.setBackground(BookrUi.COLOR_BG);
+        splitPane.add(booksGrid, BorderLayout.CENTER);
+
+        // Right "Continue Studying" Panel
+        JPanel continueCard = BookrUi.cardPanel();
+        continueCard.setLayout(new GridBagLayout());
+        continueCard.setPreferredSize(new Dimension(300, 500));
+        
+        GridBagConstraints cGbc = new GridBagConstraints();
+        cGbc.gridx = 0;
+        cGbc.gridy = 0;
+        cGbc.fill = GridBagConstraints.HORIZONTAL;
+        cGbc.weightx = 1.0;
+        cGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel continueTitle = BookrUi.label("Continue Studying", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        continueCard.add(continueTitle, cGbc);
+
+        // Book Cover Placeholder (Large)
+        cGbc.gridy++;
+        cGbc.insets = new Insets(0, 0, 15, 0);
+        
+        JPanel largeCover = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                
+                var book = BookrData.getInstance().getCurrentBook();
+                Color coverColor = Color.decode(book != null && book.coverColorHex != null ? book.coverColorHex : "#DBEAFE");
+                g2.setColor(coverColor);
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
+                g2.setColor(BookrUi.COLOR_BORDER);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
+                g2.dispose();
+            }
+        };
+        largeCover.setPreferredSize(new Dimension(145, 190));
+        JPanel coverWrapper = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        coverWrapper.setBackground(Color.WHITE);
+        coverWrapper.add(largeCover);
+        continueCard.add(coverWrapper, cGbc);
+
+        // Book Title & Subject
+        cGbc.gridy++;
+        cGbc.insets = new Insets(5, 0, 2, 0);
+        JLabel continueBookName = BookrUi.label("No Textbook Selected", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        continueCard.add(continueBookName, cGbc);
+
+        cGbc.gridy++;
+        cGbc.insets = new Insets(0, 0, 10, 0);
+        JLabel continueSubject = BookrUi.label("Upload a book to start", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+        continueCard.add(continueSubject, cGbc);
+
+        // Progress Bar
+        cGbc.gridy++;
+        cGbc.insets = new Insets(0, 0, 15, 0);
+        JProgressBar continueBar = BookrUi.progressBar(0.0);
+        continueCard.add(continueBar, cGbc);
+
+        // Continue Button
+        cGbc.gridy++;
+        cGbc.insets = new Insets(0, 0, 15, 0);
+        JButton continueBtn = BookrUi.primaryButton("Continue");
+        continueBtn.addActionListener(e -> {
+            var book = BookrData.getInstance().getCurrentBook();
+            if (book != null && BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(10); 
+            }
+        });
+        continueCard.add(continueBtn, cGbc);
+
+        // Divider Line
+        cGbc.gridy++;
+        cGbc.insets = new Insets(10, 0, 10, 0);
+        JSeparator sep = new JSeparator();
+        sep.setForeground(BookrUi.COLOR_BORDER);
+        continueCard.add(sep, cGbc);
+
+        // Select Prompt
+        cGbc.gridy++;
+        cGbc.insets = new Insets(5, 0, 0, 0);
+        JLabel prompt = BookrUi.label("Select a textbook to view details.", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+        prompt.setHorizontalAlignment(SwingConstants.CENTER);
+        continueCard.add(prompt, cGbc);
+
+        splitPane.add(continueCard, BorderLayout.EAST);
+        content.add(splitPane, BorderLayout.CENTER);
+
+        // Action listeners for filters
+        java.awt.event.ActionListener filterListener = e -> {
+            refreshBooksGrid(booksGrid, BookrData.getInstance().books, (String) categoryCombo.getSelectedItem(), (String) sortCombo.getSelectedItem());
+        };
+        categoryCombo.addActionListener(filterListener);
+        sortCombo.addActionListener(filterListener);
+
+        refreshBtn.addActionListener(e -> {
+            BookrData.getInstance().load();
+            refreshBooksGrid(booksGrid, BookrData.getInstance().books, (String) categoryCombo.getSelectedItem(), (String) sortCombo.getSelectedItem());
+        });
+
+        // Lifecycle controls to update content dynamically
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                var data = BookrData.getInstance();
+                data.load();
+                
+                if (data.books.isEmpty()) {
+                    SwingUtilities.invokeLater(() -> {
+                        if (BookrPrototypeApp.getInstance() != null) {
+                            BookrPrototypeApp.getInstance().selectScreen(26); // Go to Empty States
+                        }
+                    });
+                    return;
+                }
+
+                // Update books grid
+                refreshBooksGrid(booksGrid, data.books, (String) categoryCombo.getSelectedItem(), (String) sortCombo.getSelectedItem());
+
+                // Update "Continue Studying" card with the most recent active book
+                BookrData.Book recent = data.getCurrentBook();
+                if (recent != null) {
+                    continueBookName.setText(recent.title);
+                    continueSubject.setText("Last opened: Page " + recent.lastOpenedPage);
+                    continueBar.setValue((int) (recent.progress * 100));
+                    continueBtn.setEnabled(true);
+                } else {
+                    continueBookName.setText("No Textbook Selected");
+                    continueSubject.setText("Upload a book to start");
+                    continueBar.setValue(0);
+                    continueBtn.setEnabled(false);
+                }
+                largeCover.repaint();
+            }
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {}
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        return BookrUi.createShell(mode.equals("Library") ? "Library" : "Dashboard", mode.equals("Library") ? "Library" : "Dashboard", content);
+    }
+
+    private static void refreshBooksGrid(JPanel grid, List<BookrData.Book> books, String categoryFilter, String sortOrder) {
+        grid.removeAll();
+        List<BookrData.Book> filtered = new ArrayList<>();
+        
+        for (var b : books) {
+            // Apply category filter matches
+            if (categoryFilter.equals("All Books") || 
+                (categoryFilter.equals("Computer Science") && (b.title.contains("Data Structures") || b.title.contains("Operating Systems") || b.title.contains("Database") || b.title.contains("Networks") || b.title.contains("Software"))) ||
+                (categoryFilter.equals("Mathematics") && b.title.contains("Discrete")) ||
+                (categoryFilter.equals("Engineering") && b.title.contains("Engineering"))) {
+                filtered.add(b);
+            }
+        }
+
+        // Apply sort criteria
+        if (sortOrder.equals("Title A-Z")) {
+            filtered.sort((b1, b2) -> b1.title.compareToIgnoreCase(b2.title));
+        } else if (sortOrder.equals("Progress")) {
+            filtered.sort((b1, b2) -> Double.compare(b2.progress, b1.progress));
+        } // "Recently Opened" defaults to the array order
+
+        for (var b : filtered) {
+            grid.add(bookCard(b));
+        }
+        grid.revalidate();
+        grid.repaint();
+    }
+
+    private static JPanel bookCard(BookrData.Book book) {
+        JPanel card = BookrUi.cardPanel();
+        card.setLayout(new GridBagLayout());
+        card.setPreferredSize(new Dimension(250, 220));
+        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(0, 0, 8, 0);
+
+        // Book Cover Thumbnail
+        JPanel cover = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Color coverColor = Color.decode(book.coverColorHex != null ? book.coverColorHex : "#DBEAFE");
+                g2.setColor(coverColor);
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+                g2.setColor(BookrUi.COLOR_BORDER);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+                g2.dispose();
+            }
+        };
+        cover.setPreferredSize(new Dimension(76, 102));
+        cover.setMinimumSize(new Dimension(76, 102));
+
+        JPanel coverWrapper = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        coverWrapper.setBackground(Color.WHITE);
+        coverWrapper.add(cover);
+        card.add(coverWrapper, gbc);
+
+        // Title
+        gbc.gridy++;
+        gbc.insets = new Insets(4, 0, 2, 0);
+        JLabel titleLabel = BookrUi.label(book.title, BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        card.add(titleLabel, gbc);
+
+        // Last Opened / Status
+        gbc.gridy++;
+        gbc.insets = new Insets(0, 0, 8, 0);
+        String statusText = book.status.equals("Processed") ? "Last opened " + book.lastOpened : "Status: " + book.status;
+        JLabel openedLabel = BookrUi.label(statusText, BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+        card.add(openedLabel, gbc);
+
+        // Progress Bar
+        gbc.gridy++;
+        gbc.insets = new Insets(0, 0, 12, 0);
+        JProgressBar bar = BookrUi.progressBar(book.progress);
+        bar.setPreferredSize(new Dimension(210, 8));
+        card.add(bar, gbc);
+
+        // Open Button
+        gbc.gridy++;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        JButton openBtn = BookrUi.secondaryButton("Open");
+        openBtn.addActionListener(e -> {
+            BookrData.getInstance().setCurrentBook(book);
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(10); // Go to Book Details
+            }
+        });
+        card.add(openBtn, gbc);
+
+        card.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                BookrData.getInstance().setCurrentBook(book);
+                if (BookrPrototypeApp.getInstance() != null) {
+                    BookrPrototypeApp.getInstance().selectScreen(10); // Go to Book Details
+                }
+            }
+        });
+
+        return card;
+    }
+
+    private static JPanel upload() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // 1. Content Toolbar (North)
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+
+        JLabel titleLabel = BookrUi.label("Upload Textbook", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton backBtn = BookrUi.secondaryButton("Back to Dashboard");
+        backBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(6);
+            }
+        });
+        toolbar.add(backBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // 2. Split Main Layout (Center)
+        JPanel splitPane = new JPanel(new BorderLayout(20, 0));
+        splitPane.setBackground(BookrUi.COLOR_BG);
+
+        // Left Panel (Upload Area & Options)
+        JPanel leftCard = BookrUi.cardPanel();
+        leftCard.setLayout(new GridBagLayout());
+        leftCard.setPreferredSize(new Dimension(650, 560));
+
+        GridBagConstraints fGbc = new GridBagConstraints();
+        fGbc.gridx = 0;
+        fGbc.gridy = 0;
+        fGbc.fill = GridBagConstraints.HORIZONTAL;
+        fGbc.weightx = 1.0;
+        fGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel uploadTitle = BookrUi.label("PDF Upload Area", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        leftCard.add(uploadTitle, fGbc);
+
+        // Dashed Drop Zone panel
+        fGbc.gridy++;
+        fGbc.insets = new Insets(0, 0, 15, 0);
+        JPanel dropZone = new JPanel(new GridBagLayout());
+        dropZone.setBackground(BookrUi.COLOR_SOFT_PANEL);
+        dropZone.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createDashedBorder(BookrUi.COLOR_BORDER, 2, 5, 2, true),
+            BorderFactory.createEmptyBorder(24, 24, 24, 24)
+        ));
+        dropZone.setPreferredSize(new Dimension(600, 150));
+
+        GridBagConstraints dGbc = new GridBagConstraints();
+        dGbc.gridx = 0;
+        dGbc.gridy = 0;
+        dGbc.insets = new Insets(5, 5, 5, 5);
+        dGbc.anchor = GridBagConstraints.CENTER;
+
+        JLabel cloudIcon = BookrUi.label("☁", new Font("Segoe UI", Font.PLAIN, 36), BookrUi.COLOR_PRIMARY);
+        dropZone.add(cloudIcon, dGbc);
+
+        dGbc.gridy++;
+        JLabel infoLabel = BookrUi.label("Drag and drop PDF textbook here or click to browse files", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        dropZone.add(infoLabel, dGbc);
+
+        dGbc.gridy++;
+        dGbc.insets = new Insets(10, 5, 5, 5);
+        JButton chooseBtn = BookrUi.primaryButton("Choose PDF");
+        dropZone.add(chooseBtn, dGbc);
+
+        leftCard.add(dropZone, fGbc);
+
+        // File Information panel
+        fGbc.gridy++;
+        fGbc.insets = new Insets(5, 0, 15, 0);
+        JPanel fileInfoPanel = BookrUi.softPanel();
+        fileInfoPanel.setLayout(new GridBagLayout());
+
+        GridBagConstraints fiGbc = new GridBagConstraints();
+        fiGbc.gridx = 0;
+        fiGbc.gridy = 0;
+        fiGbc.fill = GridBagConstraints.HORIZONTAL;
+        fiGbc.weightx = 1.0;
+        fiGbc.insets = new Insets(2, 0, 2, 0);
+
+        JLabel fileInfoTitle = BookrUi.label("File Information", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        fileInfoPanel.add(fileInfoTitle, fiGbc);
+
+        fiGbc.gridy++;
+        JLabel fileNameLabel = BookrUi.label("File name: -", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        fileInfoPanel.add(fileNameLabel, fiGbc);
+
+        fiGbc.gridy++;
+        JLabel fileSizeLabel = BookrUi.label("File size: -", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        fileInfoPanel.add(fileSizeLabel, fiGbc);
+
+        fiGbc.gridy++;
+        JLabel filePagesLabel = BookrUi.label("Number of pages: -", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        fileInfoPanel.add(filePagesLabel, fiGbc);
+
+        leftCard.add(fileInfoPanel, fGbc);
+
+        // Buttons
+        JButton startBtn = BookrUi.primaryButton("Start Processing");
+        startBtn.setEnabled(false);
+
+        // File Chooser Action
+        chooseBtn.addActionListener(e -> {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("PDF Documents", "pdf"));
+            int result = chooser.showOpenDialog(content);
+            if (result == JFileChooser.APPROVE_OPTION) {
+                selectedUploadFile = chooser.getSelectedFile();
+                fileNameLabel.setText("File name: " + selectedUploadFile.getName());
+                fileNameLabel.setForeground(BookrUi.COLOR_TEXT);
+                fileSizeLabel.setText("File size: " + String.format("%.2f MB", selectedUploadFile.length() / (1024.0 * 1024.0)));
+                fileSizeLabel.setForeground(BookrUi.COLOR_TEXT);
+                filePagesLabel.setText("Number of pages: Reading pages...");
+                filePagesLabel.setForeground(BookrUi.COLOR_TEXT);
+                
+                SwingUtilities.invokeLater(() -> {
+                    try (org.apache.pdfbox.pdmodel.PDDocument doc = org.apache.pdfbox.pdmodel.PDDocument.load(selectedUploadFile)) {
+                        filePagesLabel.setText("Number of pages: " + doc.getNumberOfPages() + " pages (detected)");
+                    } catch (Exception ex) {
+                        filePagesLabel.setText("Number of pages: Failed to parse PDF");
+                    }
+                });
+                startBtn.setEnabled(true);
+            }
+        });
+
+        // Processing Options
+        fGbc.gridy++;
+        fGbc.insets = new Insets(5, 0, 15, 0);
+        JPanel optionsPanel = new JPanel();
+        optionsPanel.setBackground(Color.WHITE);
+        optionsPanel.setLayout(new BoxLayout(optionsPanel, BoxLayout.Y_AXIS));
+
+        JLabel optsTitle = BookrUi.label("Processing Options", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        optsTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
+        optionsPanel.add(optsTitle);
+
+        JCheckBox opt1 = new JCheckBox("Auto-detect chapters and learning outcomes");
+        opt1.setFont(BookrUi.FONT_BODY);
+        opt1.setForeground(BookrUi.COLOR_TEXT);
+        opt1.setBackground(Color.WHITE);
+        opt1.setSelected(true);
+        optionsPanel.add(opt1);
+        optionsPanel.add(Box.createVerticalStrut(6));
+
+        JCheckBox opt2 = new JCheckBox("Extract images, tables, equations, and diagrams");
+        opt2.setFont(BookrUi.FONT_BODY);
+        opt2.setForeground(BookrUi.COLOR_TEXT);
+        opt2.setBackground(Color.WHITE);
+        opt2.setSelected(true);
+        optionsPanel.add(opt2);
+        optionsPanel.add(Box.createVerticalStrut(6));
+
+        JCheckBox opt3 = new JCheckBox("Prepare AI context after upload");
+        opt3.setFont(BookrUi.FONT_BODY);
+        opt3.setForeground(BookrUi.COLOR_TEXT);
+        opt3.setBackground(Color.WHITE);
+        opt3.setSelected(true);
+        optionsPanel.add(opt3);
+
+        leftCard.add(optionsPanel, fGbc);
+
+        // Buttons
+        fGbc.gridy++;
+        fGbc.insets = new Insets(10, 0, 0, 0);
+        JPanel btnsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        btnsRow.setBackground(Color.WHITE);
+
+        startBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(8); // Switch to Screen 8 (Processing Progress)
+            }
+        });
+
+        JButton cancelBtn = BookrUi.secondaryButton("Cancel");
+        cancelBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(6); // Go back to Dashboard
+            }
+        });
+
+        btnsRow.add(startBtn);
+        btnsRow.add(Box.createHorizontalStrut(12));
+        btnsRow.add(cancelBtn);
+        leftCard.add(btnsRow, fGbc);
+
+        splitPane.add(leftCard, BorderLayout.CENTER);
+
+        // Right Panel ("What Bookr will do" Checklist)
+        JPanel rightCard = BookrUi.cardPanel();
+        rightCard.setLayout(new GridBagLayout());
+        rightCard.setPreferredSize(new Dimension(330, 560));
+
+        GridBagConstraints rGbc = new GridBagConstraints();
+        rGbc.gridx = 0;
+        rGbc.gridy = 0;
+        rGbc.fill = GridBagConstraints.HORIZONTAL;
+        rGbc.weightx = 1.0;
+        rGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel rightTitle = BookrUi.label("What Bookr will do", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        rightCard.add(rightTitle, rGbc);
+
+        String[] steps = {
+            "Extract text",
+            "Detect chapters",
+            "Extract images",
+            "Classify diagrams and tables",
+            "Build searchable index",
+            "Prepare AI context"
+        };
+
+        for (String step : steps) {
+            rGbc.gridy++;
+            rGbc.insets = new Insets(8, 0, 8, 0);
+            JPanel stepPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+            stepPanel.setBackground(Color.WHITE);
+
+            JLabel checkLabel = BookrUi.label("✓", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_PRIMARY);
+            JLabel stepLabelText = BookrUi.label(step, BookrUi.FONT_BODY, BookrUi.COLOR_TEXT);
+
+            stepPanel.add(checkLabel);
+            stepPanel.add(stepLabelText);
+            rightCard.add(stepPanel, rGbc);
+        }
+
+        splitPane.add(rightCard, BorderLayout.EAST);
+        content.add(splitPane, BorderLayout.CENTER);
+
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                selectedUploadFile = null;
+                fileNameLabel.setText("File name: -");
+                fileSizeLabel.setText("File size: -");
+                filePagesLabel.setText("Number of pages: -");
+                startBtn.setEnabled(false);
+            }
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {}
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        return BookrUi.createShell("Upload Textbook", "Upload Textbook", content);
+    }
+
+    private static JPanel processingProgress() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // Content Toolbar (North)
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+        JLabel titleLabel = BookrUi.label("Processing Progress", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton runBgBtn = BookrUi.secondaryButton("Run in Background");
+        runBgBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(6); // Go to Dashboard
+            }
+        });
+        toolbar.add(runBgBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // Split Layout (Center)
+        JPanel splitPane = new JPanel(new BorderLayout(20, 0));
+        splitPane.setBackground(BookrUi.COLOR_BG);
+
+        // Left Panel (Overall progress & Checklist)
+        JPanel leftCard = BookrUi.cardPanel();
+        leftCard.setLayout(new GridBagLayout());
+        leftCard.setPreferredSize(new Dimension(650, 560));
+
+        GridBagConstraints fGbc = new GridBagConstraints();
+        fGbc.gridx = 0;
+        fGbc.gridy = 0;
+        fGbc.fill = GridBagConstraints.HORIZONTAL;
+        fGbc.weightx = 1.0;
+        fGbc.insets = new Insets(0, 0, 10, 0);
+
+        leftCard.add(BookrUi.label("Processing Textbook", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT), fGbc);
+
+        fGbc.gridy++;
+        fGbc.insets = new Insets(0, 0, 15, 0);
+        JLabel bookName = BookrUi.label("Loading Book Details...", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_PRIMARY);
+        leftCard.add(bookName, fGbc);
+
+        // Progress Bar Panel
+        fGbc.gridy++;
+        fGbc.insets = new Insets(0, 0, 15, 0);
+        JPanel progressPanel = new JPanel(new BorderLayout(10, 0));
+        progressPanel.setBackground(Color.WHITE);
+        JProgressBar bar = BookrUi.progressBar(0.0);
+        JLabel percentLabel = BookrUi.label("0%", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        progressPanel.add(bar, BorderLayout.CENTER);
+        progressPanel.add(percentLabel, BorderLayout.EAST);
+        leftCard.add(progressPanel, fGbc);
+
+        // Current Step Label
+        fGbc.gridy++;
+        fGbc.insets = new Insets(0, 0, 15, 0);
+        JLabel stepLabel = BookrUi.label("Current Step: Initializing...", BookrUi.FONT_BODY, BookrUi.COLOR_TEXT);
+        leftCard.add(stepLabel, fGbc);
+
+        // Checklist of steps
+        fGbc.gridy++;
+        fGbc.insets = new Insets(0, 0, 20, 0);
+        JPanel checklistPanel = new JPanel();
+        checklistPanel.setBackground(Color.WHITE);
+        checklistPanel.setLayout(new BoxLayout(checklistPanel, BoxLayout.Y_AXIS));
+
+        String[] steps = {
+            "PDF loaded",
+            "Text extracted",
+            "Images detected",
+            "Generating textbook structure",
+            "Building AI context",
+            "Saving metadata"
+        };
+        JCheckBox[] checkBoxes = new JCheckBox[steps.length];
+        for (int i = 0; i < steps.length; i++) {
+            checkBoxes[i] = new JCheckBox(steps[i]);
+            checkBoxes[i].setFont(BookrUi.FONT_BODY);
+            checkBoxes[i].setForeground(BookrUi.COLOR_TEXT);
+            checkBoxes[i].setBackground(Color.WHITE);
+            checkBoxes[i].setEnabled(false); // Read-only progress
+            checklistPanel.add(checkBoxes[i]);
+            checklistPanel.add(Box.createVerticalStrut(6));
+        }
+        leftCard.add(checklistPanel, fGbc);
+
+        // Buttons
+        fGbc.gridy++;
+        fGbc.insets = new Insets(10, 0, 0, 0);
+        JPanel btnsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        btnsRow.setBackground(Color.WHITE);
+
+        JButton runBgBtn2 = BookrUi.primaryButton("Run in Background");
+        runBgBtn2.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(6); // Go to Dashboard
+            }
+        });
+
+        JButton cancelBtn = BookrUi.dangerButton("Cancel Processing");
+        btnsRow.add(runBgBtn2);
+        btnsRow.add(Box.createHorizontalStrut(12));
+        btnsRow.add(cancelBtn);
+        leftCard.add(btnsRow, fGbc);
+
+        splitPane.add(leftCard, BorderLayout.CENTER);
+
+        // Right Panel (Log)
+        JPanel rightCard = BookrUi.cardPanel();
+        rightCard.setLayout(new BorderLayout(0, 10));
+        rightCard.setPreferredSize(new Dimension(330, 560));
+
+        JLabel logTitle = BookrUi.label("Processing Log", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        rightCard.add(logTitle, BorderLayout.NORTH);
+
+        JTextArea logArea = new JTextArea();
+        logArea.setEditable(false);
+        logArea.setBackground(BookrUi.COLOR_SOFT_PANEL);
+        logArea.setFont(new Font("Consolas", Font.PLAIN, 12));
+        logArea.setForeground(BookrUi.COLOR_TEXT);
+        logArea.setMargin(new Insets(10, 10, 10, 10));
+
+        JScrollPane logScroll = new JScrollPane(logArea);
+        logScroll.setBorder(new LineBorder(BookrUi.COLOR_BORDER, 1, true));
+        rightCard.add(logScroll, BorderLayout.CENTER);
+
+        splitPane.add(rightCard, BorderLayout.EAST);
+        content.add(splitPane, BorderLayout.CENTER);
+
+        // Cancel Listener
+        cancelBtn.addActionListener(e -> {
+            if (activeWorker != null && !activeWorker.isDone()) {
+                activeWorker.cancel(true);
+            }
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(9); // Go to Processing Failed
+            }
+        });
+
+        // Lifecycle controls: Execute background processing worker
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                bar.setValue(0);
+                percentLabel.setText("0%");
+                stepLabel.setText("Current Step: Opening PDF...");
+                logArea.setText("");
+                for (var cb : checkBoxes) cb.setSelected(false);
+                
+                if (selectedUploadFile != null) {
+                    bookName.setText(selectedUploadFile.getName().replace(".pdf", ""));
+                } else {
+                    bookName.setText("Recalibrating textbook...");
+                }
+
+                // Start SwingWorker PDF Parser
+                activeWorker = new SwingWorker<>() {
+                    @Override
+                    protected BookrData.Book doInBackground() throws Exception {
+                        publish("11:15:01 AM Processing PDF started\n");
+                        setProgress(5);
+                        
+                        java.io.File file = selectedUploadFile;
+                        if (file == null) {
+                            // Use dummy file if none selected (e.g. reprocessing default book)
+                            var curBook = BookrData.getInstance().getCurrentBook();
+                            if (curBook != null && curBook.filePath != null && !curBook.filePath.isEmpty()) {
+                                file = new java.io.File(curBook.filePath);
+                            }
+                        }
+                        
+                        if (file == null || !file.exists()) {
+                            // Simulate upload
+                            Thread.sleep(800);
+                            publish("11:15:04 AM PDF uploaded successfully\n");
+                            checkBoxes[0].setSelected(true);
+                            setProgress(20);
+                            
+                            Thread.sleep(800);
+                            publish("11:15:08 AM Extracting text started\n");
+                            checkBoxes[1].setSelected(true);
+                            setProgress(40);
+                            
+                            Thread.sleep(800);
+                            publish("11:15:12 AM Extracting text completed\n");
+                            checkBoxes[2].setSelected(true);
+                            setProgress(60);
+                            
+                            Thread.sleep(800);
+                            publish("11:15:15 AM Generating outlines...\n");
+                            checkBoxes[3].setSelected(true);
+                            setProgress(80);
+                            
+                            Thread.sleep(800);
+                            publish("11:15:18 AM Building AI context index...\n");
+                            checkBoxes[4].setSelected(true);
+                            setProgress(95);
+                            
+                            Thread.sleep(400);
+                            publish("11:15:20 AM Saving metadata to database...\n");
+                            checkBoxes[5].setSelected(true);
+                            setProgress(100);
+
+                            var data = BookrData.getInstance();
+                            var curBook = data.getCurrentBook();
+                            if (curBook != null) return curBook;
+                            
+                            String id = String.valueOf(System.currentTimeMillis());
+                            return new BookrData.Book(id, "Uploaded Simulation Book", "", 120, "Just now", 0.0, 1, "Intro", "Processed", "#FBCFE8");
+                        }
+                        
+                        if (BookrData.getInstance().useProcessingService) {
+                            publish("11:15:03 AM Reading PDF file via microservice...\n");
+                            checkBoxes[0].setSelected(true);
+                            setProgress(15);
+                            
+                            publish("11:15:06 AM Calling PDF processing microservice...\n");
+                            try {
+                                String svcUrl = BookrData.getInstance().processingServiceUrl + "/process";
+                                java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                                    .connectTimeout(java.time.Duration.ofSeconds(5))
+                                    .build();
+                                java.util.Map<String, String> payload = java.util.Map.of("filePath", file.getAbsolutePath());
+                                String jsonPayload = new com.google.gson.Gson().toJson(payload);
+                                
+                                java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                                    .uri(java.net.URI.create(svcUrl))
+                                    .header("Content-Type", "application/json")
+                                    .timeout(java.time.Duration.ofSeconds(30))
+                                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(jsonPayload, java.nio.charset.StandardCharsets.UTF_8))
+                                    .build();
+                                    
+                                var response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+                                if (response.statusCode() == 200) {
+                                    publish("11:15:10 AM Microservice returned success.\n");
+                                    var responseMap = new com.google.gson.Gson().fromJson(response.body(), java.util.Map.class);
+                                    String docTitle = (String) responseMap.get("title");
+                                    if (docTitle == null || docTitle.trim().isEmpty()) {
+                                        docTitle = file.getName().replace(".pdf", "");
+                                    }
+                                    int pageCount = ((Double) responseMap.get("pageCount")).intValue();
+                                    
+                                    publish("11:15:12 AM Scanning chapter structures...\n");
+                                    List<BookrData.OutlineItem> outline = new ArrayList<>();
+                                    var outList = (java.util.List<?>) responseMap.get("outline");
+                                    if (outList != null) {
+                                        for (var itemObj : outList) {
+                                            var itemMap = (java.util.Map<?, ?>) itemObj;
+                                            String titleStr = (String) itemMap.get("title");
+                                            int pNum = ((Double) itemMap.get("pageNumber")).intValue();
+                                            outline.add(new BookrData.OutlineItem(titleStr, pNum));
+                                        }
+                                    }
+                                    
+                                    checkBoxes[1].setSelected(true);
+                                    setProgress(35);
+                                    
+                                    checkBoxes[2].setSelected(true);
+                                    setProgress(55);
+                                    
+                                    checkBoxes[3].setSelected(true);
+                                    setProgress(75);
+                                    
+                                    // Copy file to ~/.bookr/books/
+                                    java.io.File destDir = new java.io.File(System.getProperty("user.home") + "/.bookr/books");
+                                    if (!destDir.exists()) destDir.mkdirs();
+                                    java.io.File destFile = new java.io.File(destDir, System.currentTimeMillis() + "_" + file.getName());
+                                    try (var inStream = new java.io.FileInputStream(file);
+                                         var outStream = new java.io.FileOutputStream(destFile)) {
+                                        inStream.transferTo(outStream);
+                                    }
+                                    publish("11:15:20 AM File cached in local directory\n");
+                                    checkBoxes[4].setSelected(true);
+                                    setProgress(90);
+                                    
+                                    publish("11:15:24 AM Saving book to JSON database...\n");
+                                    checkBoxes[5].setSelected(true);
+                                    setProgress(100);
+                                    
+                                    String id = String.valueOf(System.currentTimeMillis());
+                                    String[] coverColors = {"#DBEAFE", "#E0F2FE", "#DCFCE7", "#FEF3C7", "#F3F4F6", "#FBCFE8"};
+                                    String hexColor = coverColors[(int) (Math.random() * coverColors.length)];
+                                    
+                                    BookrData.Book newBook = new BookrData.Book(
+                                        id, docTitle, destFile.getAbsolutePath(), pageCount, 
+                                        "Just now", 0.0, 1, "Introduction", "Processed", hexColor
+                                    );
+                                    newBook.outline = outline;
+                                    return newBook;
+                                } else {
+                                    publish("11:15:10 AM Microservice error (status " + response.statusCode() + "). Falling back to local parser...\n");
+                                }
+                            } catch (Exception ex) {
+                                publish("11:15:10 AM Microservice offline or failed (" + ex.getMessage() + "). Falling back to local parser...\n");
+                            }
+                        }
+                        
+                        publish("11:15:03 AM Reading PDF file locally: " + file.getName() + "\n");
+                        checkBoxes[0].setSelected(true);
+                        setProgress(15);
+                        
+                        publish("11:15:06 AM Extracting pages & metadata locally...\n");
+                        try (org.apache.pdfbox.pdmodel.PDDocument doc = org.apache.pdfbox.pdmodel.PDDocument.load(file)) {
+                            int pageCount = doc.getNumberOfPages();
+                            String docTitle = doc.getDocumentInformation().getTitle();
+                            if (docTitle == null || docTitle.trim().isEmpty()) {
+                                docTitle = file.getName().replace(".pdf", "");
+                            }
+                            
+                            publish("11:15:10 AM PDF Loaded successfully. Title: " + docTitle + "\n");
+                            checkBoxes[1].setSelected(true);
+                            setProgress(35);
+                            
+                            publish("11:15:12 AM Scanning chapter structures...\n");
+                            List<BookrData.OutlineItem> outline = new ArrayList<>();
+                            var catalog = doc.getDocumentCatalog();
+                            var docOutline = catalog.getDocumentOutline();
+                            if (docOutline != null) {
+                                var item = docOutline.getFirstChild();
+                                while (item != null) {
+                                    int pNum = 1;
+                                    try {
+                                        var p = item.findDestinationPage(doc);
+                                        if (p != null) {
+                                            pNum = doc.getPages().indexOf(p) + 1;
+                                        }
+                                    } catch (Exception ignored) {}
+                                    outline.add(new BookrData.OutlineItem(item.getTitle(), pNum));
+                                    item = item.getNextSibling();
+                                }
+                            }
+                            checkBoxes[2].setSelected(true);
+                            setProgress(55);
+                            
+                            if (outline.isEmpty()) {
+                                publish("11:15:15 AM Outlines not found in PDF metadata. Simulating structure...\n");
+                                outline.add(new BookrData.OutlineItem("Chapter 1: Foundations", 1));
+                                if (pageCount > 15) outline.add(new BookrData.OutlineItem("Chapter 2: Context Mechanics", 12));
+                                if (pageCount > 40) outline.add(new BookrData.OutlineItem("Chapter 3: Advanced Grounding", 35));
+                            }
+                            checkBoxes[3].setSelected(true);
+                            setProgress(75);
+                            
+                            // Copy file to ~/.bookr/books/
+                            java.io.File destDir = new java.io.File(System.getProperty("user.home") + "/.bookr/books");
+                            if (!destDir.exists()) destDir.mkdirs();
+                            java.io.File destFile = new java.io.File(destDir, System.currentTimeMillis() + "_" + file.getName());
+                            try (var inStream = new java.io.FileInputStream(file);
+                                 var outStream = new java.io.FileOutputStream(destFile)) {
+                                inStream.transferTo(outStream);
+                            }
+                            publish("11:15:20 AM File cached in local directory\n");
+                            checkBoxes[4].setSelected(true);
+                            setProgress(90);
+                            
+                            publish("11:15:24 AM Saving book to JSON database...\n");
+                            checkBoxes[5].setSelected(true);
+                            setProgress(100);
+                            
+                            String id = String.valueOf(System.currentTimeMillis());
+                            String[] coverColors = {"#DBEAFE", "#E0F2FE", "#DCFCE7", "#FEF3C7", "#F3F4F6", "#FBCFE8"};
+                            String hexColor = coverColors[(int) (Math.random() * coverColors.length)];
+                            
+                            BookrData.Book newBook = new BookrData.Book(
+                                id, docTitle, destFile.getAbsolutePath(), pageCount, 
+                                "Just now", 0.0, 1, "Introduction", "Processed", hexColor
+                            );
+                            newBook.outline = outline;
+                            return newBook;
+                        }
+                    }
+                    
+                    @Override
+                    protected void process(List<String> chunks) {
+                        for (String c : chunks) {
+                            logArea.append(c);
+                        }
+                    }
+                    
+                    @Override
+                    protected void done() {
+                        if (isCancelled()) return;
+                        try {
+                            BookrData.Book book = get();
+                            var data = BookrData.getInstance();
+                            
+                            // Only add if not already in list
+                            boolean found = false;
+                            for (var b : data.books) {
+                                if (b.id.equals(book.id)) {
+                                    found = true;
+                                    break;
+                                }
+                            }
+                            if (!found) {
+                                data.books.add(0, book);
+                            }
+                            data.setCurrentBook(book);
+                            data.save();
+                            
+                            bar.setValue(100);
+                            percentLabel.setText("100%");
+                            stepLabel.setText("Completed!");
+                            logArea.append("11:15:28 AM Processing completed successfully!\n");
+                            
+                            JOptionPane.showMessageDialog(content, "Textbook processed successfully!", "Success", JOptionPane.INFORMATION_MESSAGE);
+                            if (BookrPrototypeApp.getInstance() != null) {
+                                BookrPrototypeApp.getInstance().selectScreen(10); // Go to Book Details
+                            }
+                        } catch (Exception ex) {
+                            logArea.append("11:15:28 AM ERROR: Processing aborted. " + ex.getMessage() + "\n");
+                            if (BookrPrototypeApp.getInstance() != null) {
+                                BookrPrototypeApp.getInstance().selectScreen(9); // Go to Processing Failed
+                            }
+                        }
+                    }
+                };
+                
+                activeWorker.addPropertyChangeListener(evt -> {
+                    if ("progress".equals(evt.getPropertyName())) {
+                        bar.setValue((Integer) evt.getNewValue());
+                        percentLabel.setText(evt.getNewValue() + "%");
+                        
+                        int prog = (Integer) evt.getNewValue();
+                        if (prog == 15) stepLabel.setText("Current Step: Extracting text...");
+                        else if (prog == 35) stepLabel.setText("Current Step: Detecting outlines...");
+                        else if (prog == 55) stepLabel.setText("Current Step: Generating structures...");
+                        else if (prog == 75) stepLabel.setText("Current Step: Building AI Context...");
+                        else if (prog == 90) stepLabel.setText("Current Step: Saving details...");
+                    }
+                });
+                
+                activeWorker.execute();
+            }
+
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {
+                if (activeWorker != null && !activeWorker.isDone()) {
+                    activeWorker.cancel(true);
+                }
+            }
+
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        return BookrUi.createShell("Processing Progress", "Upload Textbook", content);
+    }
+
+    private static JPanel processingFailed() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // North Title Bar
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+        JLabel titleLabel = BookrUi.label("Processing Failed", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton backBtn = BookrUi.secondaryButton("Back to Dashboard");
+        backBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(6);
+            }
+        });
+        toolbar.add(backBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // Center Split Panel
+        JPanel splitPane = new JPanel(new BorderLayout(20, 0));
+        splitPane.setBackground(BookrUi.COLOR_BG);
+
+        // Left Panel (Error display)
+        JPanel leftCard = BookrUi.cardPanel();
+        leftCard.setLayout(new GridBagLayout());
+        leftCard.setPreferredSize(new Dimension(650, 560));
+
+        GridBagConstraints fGbc = new GridBagConstraints();
+        fGbc.gridx = 0;
+        fGbc.gridy = 0;
+        fGbc.fill = GridBagConstraints.HORIZONTAL;
+        fGbc.weightx = 1.0;
+        fGbc.insets = new Insets(0, 0, 10, 0);
+
+        leftCard.add(BookrUi.label("Processing Failed", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_DANGER), fGbc);
+
+        fGbc.gridy++;
+        fGbc.insets = new Insets(0, 0, 15, 0);
+        JLabel errSubtitle = BookrUi.label("Bookr could not process this textbook.", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        leftCard.add(errSubtitle, fGbc);
+
+        // Failed Step panel
+        fGbc.gridy++;
+        fGbc.insets = new Insets(0, 0, 15, 0);
+        JPanel stepErr = new JPanel(new BorderLayout(10, 10));
+        stepErr.setBackground(new Color(254, 242, 242));
+        stepErr.setBorder(new LineBorder(new Color(254, 202, 202), 1, true));
+        stepErr.setPreferredSize(new Dimension(600, 70));
+        JLabel stepTitle = BookrUi.label("  Failed Step", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_DANGER);
+        JLabel stepDesc = BookrUi.label("  PDF parser could not extract textual outline bookmarks.", BookrUi.FONT_BODY, BookrUi.COLOR_TEXT);
+        stepErr.add(stepTitle, BorderLayout.NORTH);
+        stepErr.add(stepDesc, BorderLayout.CENTER);
+        leftCard.add(stepErr, fGbc);
+
+        // Possible Reason panel
+        fGbc.gridy++;
+        fGbc.insets = new Insets(0, 0, 20, 0);
+        JPanel reasonErr = new JPanel(new BorderLayout(10, 10));
+        reasonErr.setBackground(new Color(255, 247, 237));
+        reasonErr.setBorder(new LineBorder(new Color(254, 215, 170), 1, true));
+        reasonErr.setPreferredSize(new Dimension(600, 75));
+        JLabel reasonTitle = BookrUi.label("  Possible Reason", BookrUi.FONT_BODY_BOLD, new Color(194, 120, 3));
+        JLabel reasonDesc = BookrUi.label("  The selected PDF document may be corrupt, scanned without OCR, or password protected.", BookrUi.FONT_BODY, BookrUi.COLOR_TEXT);
+        reasonErr.add(reasonTitle, BorderLayout.NORTH);
+        reasonErr.add(reasonDesc, BorderLayout.CENTER);
+        leftCard.add(reasonErr, fGbc);
+
+        // Buttons
+        fGbc.gridy++;
+        fGbc.insets = new Insets(10, 0, 0, 0);
+        JPanel btnsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        btnsRow.setBackground(Color.WHITE);
+
+        JButton retryBtn = BookrUi.primaryButton("Retry Processing");
+        retryBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(8); // Go back to progress screen and restart!
+            }
+        });
+
+        JButton chooseBtn = BookrUi.secondaryButton("Choose Another File");
+        chooseBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(7); // Go back to upload screen
+            }
+        });
+
+        btnsRow.add(retryBtn);
+        btnsRow.add(Box.createHorizontalStrut(12));
+        btnsRow.add(chooseBtn);
+        leftCard.add(btnsRow, fGbc);
+
+        splitPane.add(leftCard, BorderLayout.CENTER);
+
+        // Right Panel (Log)
+        JPanel rightCard = BookrUi.cardPanel();
+        rightCard.setLayout(new BorderLayout(0, 10));
+        rightCard.setPreferredSize(new Dimension(330, 560));
+
+        JLabel logTitle = BookrUi.label("Recovery Log", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        rightCard.add(logTitle, BorderLayout.NORTH);
+
+        JTextArea logArea = new JTextArea();
+        logArea.setEditable(false);
+        logArea.setBackground(BookrUi.COLOR_SOFT_PANEL);
+        logArea.setFont(new Font("Consolas", Font.PLAIN, 12));
+        logArea.setForeground(BookrUi.COLOR_TEXT);
+        logArea.setMargin(new Insets(10, 10, 10, 10));
+
+        logArea.setText("11:16:31 AM PDF validation failed\n" +
+                        "11:16:32 AM ERROR: Reading file blocks interrupted\n" +
+                        "11:16:33 AM Rollback completed successfully\n");
+
+        JScrollPane logScroll = new JScrollPane(logArea);
+        logScroll.setBorder(new LineBorder(BookrUi.COLOR_BORDER, 1, true));
+        rightCard.add(logScroll, BorderLayout.CENTER);
+
+        splitPane.add(rightCard, BorderLayout.EAST);
+        content.add(splitPane, BorderLayout.CENTER);
+
+        return BookrUi.createShell("Processing Failed", "Upload Textbook", content);
+    }
+
+    private static JPanel placeholder(ScreenSpec spec) {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBackground(BookrUi.COLOR_BG);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.insets = new Insets(10, 10, 10, 10);
+        gbc.anchor = GridBagConstraints.CENTER;
+
+        JLabel title = BookrUi.label(spec.name(), BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        panel.add(title, gbc);
+
+        gbc.gridy++;
+        JLabel subtitle = BookrUi.label("Screen " + spec.number() + " Placeholder", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        panel.add(subtitle, gbc);
+
+        return panel;
+    }
+
+    private static JPanel bookDetails() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // 1. Content Toolbar (North)
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+
+        JLabel titleLabel = BookrUi.label("Book Details", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        // Reprocess button on the right
+        JButton reprocessBtn = BookrUi.secondaryButton("Reprocess");
+        reprocessBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(8); // Switch to Processing Progress
+            }
+        });
+        toolbar.add(reprocessBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // 2. Main Center Container (will hold Top Row and Bottom Card)
+        JPanel centerContainer = new JPanel(new GridBagLayout());
+        centerContainer.setBackground(BookrUi.COLOR_BG);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weightx = 1.0;
+        gbc.weighty = 0.55; // 55% of height
+        gbc.insets = new Insets(0, 0, 20, 0);
+
+        // --- Top Row: Card 1, Card 2, Card 3 ---
+        JPanel topRow = new JPanel(new GridBagLayout());
+        topRow.setBackground(BookrUi.COLOR_BG);
+
+        GridBagConstraints trGbc = new GridBagConstraints();
+        trGbc.gridy = 0;
+        trGbc.fill = GridBagConstraints.BOTH;
+        trGbc.weighty = 1.0;
+
+        // Card 1: Book Info
+        JPanel bookCardPanel = BookrUi.cardPanel();
+        bookCardPanel.setLayout(new GridBagLayout());
+        
+        GridBagConstraints bGbc = new GridBagConstraints();
+        bGbc.gridx = 0;
+        bGbc.gridy = 0;
+        bGbc.fill = GridBagConstraints.HORIZONTAL;
+        bGbc.weightx = 1.0;
+        bGbc.insets = new Insets(0, 0, 15, 0);
+        
+        JLabel bookTitleLabel = BookrUi.label("Book", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        bookCardPanel.add(bookTitleLabel, bGbc);
+
+        // Info Row: Cover + Text
+        bGbc.gridy++;
+        bGbc.insets = new Insets(0, 0, 0, 0);
+        JPanel infoRow = new JPanel(new BorderLayout(16, 0));
+        infoRow.setBackground(Color.WHITE);
+
+        // Thumbnail cover
+        JPanel cover = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                var book = BookrData.getInstance().getCurrentBook();
+                Color coverColor = Color.decode(book != null && book.coverColorHex != null ? book.coverColorHex : "#DBEAFE");
+                g2.setColor(coverColor);
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+                g2.setColor(BookrUi.COLOR_BORDER);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+                g2.dispose();
+            }
+        };
+        cover.setPreferredSize(new Dimension(90, 120));
+        infoRow.add(cover, BorderLayout.WEST);
+
+        // Text details
+        JPanel textPanel = new JPanel(new GridLayout(2, 1, 0, 8));
+        textPanel.setBackground(Color.WHITE);
+        JLabel nameLabel = BookrUi.label("<html><b>Data Structures</b><br><b>and Algorithms</b></html>", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        JLabel metaLabel = BookrUi.label("<html>642 pages<br>16 chapters<br>Last opened today</html>", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+        textPanel.add(nameLabel);
+        textPanel.add(metaLabel);
+        infoRow.add(textPanel, BorderLayout.CENTER);
+
+        bookCardPanel.add(infoRow, bGbc);
+
+        // Card 2: Reading Progress
+        JPanel progressCard = BookrUi.cardPanel();
+        progressCard.setLayout(new GridBagLayout());
+        
+        GridBagConstraints pGbc = new GridBagConstraints();
+        pGbc.gridx = 0;
+        pGbc.gridy = 0;
+        pGbc.fill = GridBagConstraints.HORIZONTAL;
+        pGbc.weightx = 1.0;
+        pGbc.insets = new Insets(0, 0, 15, 0);
+        
+        JLabel progressTitle = BookrUi.label("Reading Progress", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        progressCard.add(progressTitle, pGbc);
+
+        pGbc.gridy++;
+        pGbc.insets = new Insets(0, 0, 12, 0);
+        JProgressBar bar = BookrUi.progressBar(0.64);
+        progressCard.add(bar, pGbc);
+
+        pGbc.gridy++;
+        pGbc.insets = new Insets(0, 0, 15, 0);
+        JLabel lastOpenedLabel = BookrUi.label("Last opened: Page 124", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        progressCard.add(lastOpenedLabel, pGbc);
+
+        // Buttons: Continue, Open from beginning
+        pGbc.gridy++;
+        pGbc.insets = new Insets(0, 0, 0, 0);
+        JPanel prBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        prBtns.setBackground(Color.WHITE);
+        
+        JButton continueBtn = BookrUi.primaryButton("Continue Studying");
+        continueBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11); // Switch to Main PDF Reader
+            }
+        });
+        
+        JButton openBegBtn = BookrUi.secondaryButton("Open from Beginning");
+        openBegBtn.addActionListener(e -> {
+            var book = BookrData.getInstance().getCurrentBook();
+            if (book != null) {
+                book.lastOpenedPage = 1;
+                book.progress = 0.0;
+                BookrData.getInstance().save();
+            }
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11); // Switch to Main PDF Reader
+            }
+        });
+        
+        prBtns.add(continueBtn);
+        prBtns.add(Box.createHorizontalStrut(12));
+        prBtns.add(openBegBtn);
+        progressCard.add(prBtns, pGbc);
+
+        // Card 3: Generated Structure
+        JPanel structCard = BookrUi.cardPanel();
+        structCard.setLayout(new GridBagLayout());
+        
+        GridBagConstraints sGbc = new GridBagConstraints();
+        sGbc.gridx = 0;
+        sGbc.gridy = 0;
+        sGbc.fill = GridBagConstraints.HORIZONTAL;
+        sGbc.weightx = 1.0;
+        sGbc.insets = new Insets(0, 0, 15, 0);
+        
+        JLabel structTitle = BookrUi.label("Generated Structure", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        structCard.add(structTitle, sGbc);
+
+        // Bullet points
+        sGbc.gridy++;
+        sGbc.insets = new Insets(0, 0, 0, 0);
+        JPanel bulletPanel = new JPanel();
+        bulletPanel.setLayout(new BoxLayout(bulletPanel, BoxLayout.Y_AXIS));
+        bulletPanel.setBackground(Color.WHITE);
+
+        structCard.add(bulletPanel, sGbc);
+
+        // Add Card 1, Card 2, Card 3 to Top Row
+        trGbc.gridx = 0;
+        trGbc.weightx = 0.30;
+        trGbc.insets = new Insets(0, 0, 0, 16);
+        topRow.add(bookCardPanel, trGbc);
+
+        trGbc.gridx = 1;
+        trGbc.weightx = 0.45;
+        trGbc.insets = new Insets(0, 0, 0, 16);
+        topRow.add(progressCard, trGbc);
+
+        trGbc.gridx = 2;
+        trGbc.weightx = 0.25;
+        trGbc.insets = new Insets(0, 0, 0, 0);
+        topRow.add(structCard, trGbc);
+
+        centerContainer.add(topRow, gbc);
+
+        // --- Bottom Row: Card 4: Recent AI Activity ---
+        gbc.gridy = 1;
+        gbc.weighty = 0.45;
+        gbc.insets = new Insets(0, 0, 0, 0);
+
+        JPanel activityCard = BookrUi.cardPanel();
+        activityCard.setLayout(new GridBagLayout());
+        
+        GridBagConstraints aGbc = new GridBagConstraints();
+        aGbc.gridx = 0;
+        aGbc.gridy = 0;
+        aGbc.fill = GridBagConstraints.HORIZONTAL;
+        aGbc.weightx = 1.0;
+        aGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel activityTitle = BookrUi.label("Recent AI Activity", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        activityCard.add(activityTitle, aGbc);
+
+        // Panel list for rows
+        aGbc.gridy++;
+        aGbc.insets = new Insets(0, 0, 0, 0);
+        JPanel listPanel = new JPanel();
+        listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
+        listPanel.setBackground(Color.WHITE);
+        activityCard.add(listPanel, aGbc);
+
+        centerContainer.add(activityCard, gbc);
+        content.add(centerContainer, BorderLayout.CENTER);
+
+        // 3. Action Buttons at the Bottom (South)
+        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        actionPanel.setBackground(BookrUi.COLOR_BG);
+        
+        JButton openBookBtn = BookrUi.primaryButton("Open Book");
+        openBookBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11); // Switch to Main PDF Reader
+            }
+        });
+        
+        JButton reprocessBookBtn = BookrUi.secondaryButton("Reprocess Book");
+        reprocessBookBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(8); // Switch to Processing Progress
+            }
+        });
+
+        JButton deleteBookBtn = BookrUi.dangerButton("Delete Book");
+        deleteBookBtn.addActionListener(e -> {
+            var book = BookrData.getInstance().getCurrentBook();
+            if (book == null) return;
+            
+            int opt = JOptionPane.showConfirmDialog(content, "Are you sure you want to delete '" + book.title + "'?", "Confirm Deletion", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (opt == JOptionPane.YES_OPTION) {
+                var data = BookrData.getInstance();
+                data.books.remove(book);
+                data.setCurrentBook(null);
+                data.save();
+                if (BookrPrototypeApp.getInstance() != null) {
+                    BookrPrototypeApp.getInstance().selectScreen(6); // Go to Dashboard
+                }
+            }
+        });
+
+        JPanel btnSpacer = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        btnSpacer.setBackground(BookrUi.COLOR_BG);
+        btnSpacer.add(openBookBtn);
+        btnSpacer.add(Box.createHorizontalStrut(12));
+        btnSpacer.add(reprocessBookBtn);
+        btnSpacer.add(Box.createHorizontalStrut(12));
+        btnSpacer.add(deleteBookBtn);
+        actionPanel.add(btnSpacer);
+        
+        content.add(actionPanel, BorderLayout.SOUTH);
+
+        // Load active book details dynamically
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                var book = BookrData.getInstance().getCurrentBook();
+                if (book == null) return;
+                
+                nameLabel.setText("<html><b>" + book.title + "</b></html>");
+                metaLabel.setText("<html>" + book.pageCount + " pages<br>Last opened: " + book.lastOpened + "</html>");
+                bar.setValue((int) (book.progress * 100));
+                lastOpenedLabel.setText("Last opened: Page " + book.lastOpenedPage + ", chapter: " + book.lastStudiedTopic);
+                
+                // Load outlines bullets
+                bulletPanel.removeAll();
+                int limit = Math.min(book.outline.size(), 4);
+                for (int i = 0; i < limit; i++) {
+                    var item = book.outline.get(i);
+                    JLabel lbl = BookrUi.label("• " + item.title + " (p. " + item.pageNumber + ")", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+                    lbl.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+                    bulletPanel.add(lbl);
+                }
+                bulletPanel.revalidate();
+                bulletPanel.repaint();
+
+                // Setup activity card rows dynamically
+                listPanel.removeAll();
+                String[][] activities = {
+                    {"Explain " + book.lastStudiedTopic, "Today"},
+                    {"Quiz: " + book.title, "Yesterday"},
+                    {"Summary: Chapter 1", "3 days ago"}
+                };
+                for (int i = 0; i < activities.length; i++) {
+                    String q = activities[i][0];
+                    String d = activities[i][1];
+                    
+                    JPanel rowPanel = new JPanel(new BorderLayout(15, 0));
+                    rowPanel.setBackground(BookrUi.COLOR_SOFT_PANEL);
+                    rowPanel.setBorder(BorderFactory.createCompoundBorder(
+                        new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                        BorderFactory.createEmptyBorder(10, 15, 10, 15)
+                    ));
+                    
+                    JLabel queryLabel = BookrUi.label(q, BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+                    JLabel dateLabel = BookrUi.label(d, BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+                    JButton viewBtn = BookrUi.secondaryButton("View Result");
+                    
+                    rowPanel.add(queryLabel, BorderLayout.WEST);
+                    
+                    JPanel rightRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 15, 0));
+                    rightRow.setOpaque(false);
+                    rightRow.add(dateLabel);
+                    rightRow.add(viewBtn);
+                    
+                    rowPanel.add(rightRow, BorderLayout.EAST);
+                    listPanel.add(rowPanel);
+                    if (i < activities.length - 1) {
+                        listPanel.add(Box.createVerticalStrut(10));
+                    }
+                }
+                listPanel.revalidate();
+                listPanel.repaint();
+                
+                cover.repaint();
+            }
+
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {}
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        return BookrUi.createShell("Book Details", "Library", content);
+    }
+
+    private static String getPageText(java.io.File file, int pageNum) {
+        try (var doc = org.apache.pdfbox.pdmodel.PDDocument.load(file)) {
+            if (pageNum < 1 || pageNum > doc.getNumberOfPages()) {
+                return "Invalid page number.";
+            }
+            var stripper = new org.apache.pdfbox.text.PDFTextStripper();
+            stripper.setStartPage(pageNum);
+            stripper.setEndPage(pageNum);
+            String text = stripper.getText(doc);
+            if (text == null || text.trim().isEmpty()) {
+                return "No text content found on this page (scanned image or empty page).";
+            }
+            return text;
+
+        } catch (Exception e) {
+            return "Failed to load page text: " + e.getMessage();
+        }
+    }
+
+    private static String getMockBookPage(String title, int pageNum) {
+        String lower = title.toLowerCase();
+        if (lower.contains("data structures") || lower.contains("algorithms")) {
+            if (pageNum < 20) {
+                return "Chapter 1: Introduction to Data Structures and Algorithmic Analysis (Page " + pageNum + ")\n\n"
+                     + "An algorithm is a well-defined computational procedure that takes some value, or set of values, as input and produces some value, or set of values, as output.\n"
+                     + "Data structures are systematic ways of organizing and storing data in a computer so that it can be accessed and modified efficiently.\n\n"
+                     + "We analyze algorithms based on their time and space complexity. The time complexity of an algorithm estimates the amount of time it takes to run as a function of the length of the input. We use Big-O notation to describe asymptotic upper bounds:\n"
+                     + "- O(1): Constant time complexity\n"
+                     + "- O(log n): Logarithmic time complexity\n"
+                     + "- O(n): Linear time complexity\n"
+                     + "- O(n log n): Linearithmic time complexity\n"
+                     + "- O(n^2): Quadratic time complexity\n\n"
+                     + "Choosing the right data structure is fundamental to writing efficient software. For example, search operations take O(n) time in a linked list, but only O(log n) in a balanced binary search tree, and O(1) average time in a hash table.";
+            } else if (pageNum < 80) {
+                return "Chapter 2: Fundamental Linear Data Structures (Page " + pageNum + ")\n\n"
+                     + "Arrays and Linked Lists form the foundation of most other data structures.\n\n"
+                     + "1. Arrays:\n"
+                     + "An array is a contiguous memory structure where each element is accessible via an integer index in O(1) time. However, insertion and deletion are expensive, taking O(n) time as elements must be shifted.\n\n"
+                     + "2. Linked Lists:\n"
+                     + "A linked list consists of nodes, where each node contains data and a reference (or link) to the next node in the sequence. Insertion and deletion are O(1) if we have a pointer to the location, but accessing an element requires traversing from the head, taking O(n) time.\n\n"
+                     + "3. Stacks and Queues:\n"
+                     + "- Stack: A Last-In-First-Out (LIFO) structure. Key operations are push (add) and pop (remove) in O(1).\n"
+                     + "- Queue: A First-In-First-Out (FIFO) structure. Key operations are enqueue (add) and dequeue (remove) in O(1).";
+            } else if (pageNum < 150) {
+                return "Chapter 3: Hash Tables & Collision Resolution (Page " + pageNum + ")\n\n"
+                     + "A hash table is a data structure that implements an associative array abstract data type, a structure that can map keys to values.\n"
+                     + "It uses a hash function to compute an index into an array of buckets or slots, from which the desired value can be found.\n\n"
+                     + "Collisions are inevitable because the size of the key space is typically much larger than the size of the hash table array. There are two main approaches to collision resolution:\n"
+                     + "- Separate Chaining (Open Hashing): Each slot of the table contains a pointer to a linked list of elements that hash to that same index.\n"
+                     + "- Open Addressing (Closed Hashing): All elements occupy the table itself. When a collision occurs, we probe other table slots until an empty slot is found.\n"
+                     + "  - Linear Probing: We search slots sequentially (i, i+1, i+2...)\n"
+                     + "  - Quadratic Probing: We search slots using quadratic offset (i, i+1^2, i+2^2...)\n"
+                     + "  - Double Hashing: We use a second hash function to determine the probe step size.";
+            } else {
+                return "Chapter 4: Advanced Non-linear Structures & Trees (Page " + pageNum + ")\n\n"
+                     + "Trees are hierarchical structures composed of nodes connected by edges.\n\n"
+                     + "A Binary Search Tree (BST) maintains a sorting property: for every node, all keys in its left subtree are smaller, and all keys in its right subtree are larger.\n\n"
+                     + "To maintain O(log n) search bounds, self-balancing BSTs are used. An AVL tree is a self-balancing binary search tree where the heights of the two child subtrees of any node differ by at most one. If at any time they differ by more than one, rebalancing is done via tree rotations (left rotation, right rotation, or double rotations).";
+            }
+        } else if (lower.contains("discrete")) {
+            return "Discrete Mathematics & Set Theory (Page " + pageNum + ")\n\n"
+                 + "Discrete mathematics is the study of mathematical structures that are fundamentally discrete rather than continuous.\n\n"
+                 + "Set theory forms the foundation of modern mathematics. A set is a well-defined collection of distinct objects, called elements.\n"
+                 + "- Union (A ∪ B): The set of elements that are in A or B or both.\n"
+                 + "- Intersection (A ∩ B): The set of elements that are in both A and B.\n"
+                 + "- Complement (A'): The set of elements not in A.\n\n"
+                 + "Functions and Relations:\n"
+                 + "A relation R between set A and B is a subset of A x B. A function f: A -> B is a relation where each element of A is mapped to exactly one element of B.\n"
+                 + "- Injection: One-to-one mapping.\n"
+                 + "- Surjection: Onto mapping.\n"
+                 + "- Bijection: One-to-one and onto mapping.";
+        } else if (lower.contains("operating systems")) {
+            return "Operating Systems: Processes and CPU Scheduling (Page " + pageNum + ")\n\n"
+                 + "An Operating System (OS) is software that acts as an intermediary between a user of a computer and the computer hardware.\n\n"
+                 + "A process is a program in execution. The state of a process changes as it executes: New, Ready, Running, Waiting, Terminated.\n"
+                 + "A Process Control Block (PCB) represents each process in the operating system, storing its PID, state, PC, registers, and memory bounds.\n\n"
+                 + "CPU Scheduling algorithms determine which process in the ready queue is allocated the CPU next:\n"
+                 + "- FCFS (First-Come, First-Served): Simple, non-preemptive, but convoy effect can occur.\n"
+                 + "- SJF (Shortest Job First): Optimal average waiting time.\n"
+                 + "- Round Robin: Designed for timesharing systems, preemptive with time quantums.\n"
+                 + "- Multilevel Queue Scheduling: Partitions ready queue into separate queues with distinct priorities.";
+        } else if (lower.contains("database")) {
+            return "Database System Concepts: Relational Databases & SQL (Page " + pageNum + ")\n\n"
+                 + "A Database Management System (DBMS) is a collection of interrelated data and a set of programs to access those data.\n\n"
+                 + "The Relational Model represents data as relations (tables) composed of attributes (columns) and tuples (rows).\n\n"
+                 + "Normalization is the process of organizing data in a database to avoid data redundancy and anomalies. Normal forms include:\n"
+                 + "- 1NF: Atomic values only.\n"
+                 + "- 2NF: 1NF + no partial dependency on primary keys.\n"
+                 + "- 3NF: 2NF + no transitive dependency.\n"
+                 + "- BCNF (Boyce-Codd Normal Form): Every determinant must be a candidate key.\n\n"
+                 + "SQL (Structured Query Language) is the standard language for relational databases, providing commands for querying, inserting, updating, and modifying data.";
+        } else if (lower.contains("network")) {
+            return "Computer Networks & The Internet (Page " + pageNum + ")\n\n"
+                 + "A computer network is a set of computers sharing resources located on or provided by network nodes.\n\n"
+                 + "The Internet protocol suite is conceptualized as a set of layers:\n"
+                 + "1. Application Layer: HTTP, SMTP, DNS - defines the protocol of user applications.\n"
+                 + "2. Transport Layer: TCP (reliable, connection-oriented, flow and congestion control) and UDP (unreliable, connectionless, low overhead).\n"
+                 + "3. Network Layer: IP (routing packets from source to destination across networks).\n"
+                 + "4. Link Layer: Ethernet, Wi-Fi - transfer of data between adjacent nodes.\n"
+                 + "5. Physical Layer: Coaxial cables, fiber optics - transmission of raw bits.";
+        } else if (lower.contains("software")) {
+            return "Software Engineering & Software Lifecycle (Page " + pageNum + ")\n\n"
+                 + "Software engineering is a systematic engineering approach to software development.\n\n"
+                 + "Common Software Development Life Cycle (SDLC) models:\n"
+                 + "- Waterfall Model: Linear and sequential phases. Hard to change requirements later.\n"
+                 + "- Agile Methodologies: Iterative and incremental development focusing on collaboration, flexibility, and rapid delivery of working software (e.g., Scrum, Kanban).\n\n"
+                 + "Requirements engineering includes elicitation, analysis, specification, and validation of user and system requirements.";
+        } else {
+            return "General Textbook Context (Page " + pageNum + ")\n\n"
+                 + "This section covers fundamental concepts, theoretical models, and practical applications corresponding to the selected textbook study syllabus.\n"
+                 + "Review this content to gain a deeper understanding of the subject matter, define core terminologies, and test your knowledge using practice questions.";
+        }
+    }
+
+    private static void refreshPage(BookrData.Book book, int pageNum, JTextPane textPane, JPanel pageListPanel, JTextField pageField) {
+        if (book == null) return;
+        
+        if (pageNum < 1) pageNum = 1;
+        if (pageNum > book.pageCount) pageNum = book.pageCount;
+        
+        book.lastOpenedPage = pageNum;
+        book.progress = (double) pageNum / book.pageCount;
+        BookrData.getInstance().save();
+        
+        pageField.setText(String.valueOf(pageNum));
+        
+        java.io.File file = new java.io.File(book.filePath);
+        if (file.exists()) {
+            textPane.setText("Loading page text...");
+            int finalPageNum = pageNum;
+            SwingWorker<String, Void> worker = new SwingWorker<>() {
+                @Override
+                protected String doInBackground() throws Exception {
+                    return getPageText(file, finalPageNum);
+                }
+                @Override
+                protected void done() {
+                    try {
+                        textPane.setText(get());
+                        textPane.setCaretPosition(0);
+                    } catch (Exception ex) {
+                        textPane.setText("Error loading page: " + ex.getMessage());
+                    }
+                }
+            };
+            worker.execute();
+        } else {
+            textPane.setText(getMockBookPage(book.title, pageNum));
+            textPane.setCaretPosition(0);
+        }
+        
+        for (int i = 0; i < pageListPanel.getComponentCount(); i++) {
+            Component c = pageListPanel.getComponent(i);
+            if (c instanceof JPanel thumb) {
+                for (Component child : thumb.getComponents()) {
+                    if (child instanceof JLabel lbl) {
+                        String text = lbl.getText();
+                        try {
+                            int num = Integer.parseInt(text.replace("Page ", "").trim());
+                            if (num == pageNum) {
+                                thumb.setBackground(BookrUi.COLOR_SOFT_PANEL);
+                                thumb.setBorder(BorderFactory.createCompoundBorder(
+                                    new LineBorder(BookrUi.COLOR_PRIMARY, 1, true),
+                                    BorderFactory.createEmptyBorder(12, 10, 12, 10)
+                                ));
+                                lbl.setForeground(BookrUi.COLOR_PRIMARY);
+                            } else {
+                                thumb.setBackground(Color.WHITE);
+                                thumb.setBorder(BorderFactory.createCompoundBorder(
+                                    new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                                    BorderFactory.createEmptyBorder(12, 10, 12, 10)
+                                ));
+                                lbl.setForeground(BookrUi.COLOR_MUTED);
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }
+            }
+        }
+        pageListPanel.revalidate();
+        pageListPanel.repaint();
+    }
+
+    private static JPanel mainPdfReader(boolean selection) {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        var data = BookrData.getInstance();
+        var book = data.getCurrentBook();
+
+        // 1. Content Toolbar (North)
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+
+        JLabel titleLabel = BookrUi.label(book != null ? book.title : "No Textbook Selected", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton backBtn = BookrUi.secondaryButton("Back to Library");
+        backBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(10); // Switch to Book Details
+            }
+        });
+        toolbar.add(backBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        if (book == null) {
+            JPanel empty = new JPanel(new GridBagLayout());
+            empty.setBackground(BookrUi.COLOR_BG);
+            empty.add(BookrUi.label("No active book selected. Please open a textbook from Dashboard.", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED));
+            content.add(empty, BorderLayout.CENTER);
+            return BookrUi.createShell("Main PDF Reader", "Library", content);
+        }
+
+        // 2. Main Grid Layout (Center)
+        JPanel grid = new JPanel(new GridBagLayout());
+        grid.setBackground(BookrUi.COLOR_BG);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weighty = 1.0;
+
+        // Left Panel: Pages
+        JPanel pagesCard = BookrUi.cardPanel();
+        pagesCard.setLayout(new GridBagLayout());
+        GridBagConstraints pgGbc = new GridBagConstraints();
+        pgGbc.gridx = 0;
+        pgGbc.gridy = 0;
+        pgGbc.fill = GridBagConstraints.HORIZONTAL;
+        pgGbc.weightx = 1.0;
+        pgGbc.insets = new Insets(0, 0, 10, 0);
+
+        JLabel pagesTitle = BookrUi.label("Pages", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        pagesCard.add(pagesTitle, pgGbc);
+
+        JPanel pageListPanel = new JPanel();
+        pageListPanel.setLayout(new BoxLayout(pageListPanel, BoxLayout.Y_AXIS));
+        pageListPanel.setBackground(Color.WHITE);
+
+        pgGbc.gridy++;
+        pgGbc.weighty = 1.0;
+        pgGbc.fill = GridBagConstraints.BOTH;
+        JScrollPane pagesScroll = new JScrollPane(pageListPanel);
+        pagesScroll.setBorder(null);
+        pagesScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        pagesCard.add(pagesScroll, pgGbc);
+
+        // Center Panel: Document Viewer
+        JPanel docCard = BookrUi.cardPanel();
+        docCard.setLayout(new BorderLayout(0, 16));
+
+        // JTextPane for selectable text
+        JTextPane textPane = new JTextPane();
+        textPane.setFont(BookrUi.FONT_BODY);
+        textPane.setForeground(BookrUi.COLOR_TEXT);
+        textPane.setBackground(Color.WHITE);
+        textPane.setEditable(false);
+        textPane.setMargin(new Insets(20, 20, 20, 20));
+        textPane.setSelectionColor(new Color(254, 240, 138));
+        textPane.setSelectedTextColor(Color.BLACK);
+        textPane.setCaret(new javax.swing.text.DefaultCaret() {
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                // Keep selection visible even when focus is lost
+            }
+            @Override
+            public void setSelectionVisible(boolean visible) {
+                super.setSelectionVisible(true);
+            }
+        });
+
+        // Add right-click popup support
+        textPane.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                checkForPopup(e);
+            }
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                checkForPopup(e);
+            }
+            private void checkForPopup(MouseEvent e) {
+                if (e.isPopupTrigger()) {
+                    String selectedText = textPane.getSelectedText();
+                    if (selectedText != null && !selectedText.trim().isEmpty()) {
+                        JPopupMenu menu = new JPopupMenu();
+                        
+                        JMenuItem explainItem = new JMenuItem("AI Explain");
+                        explainItem.setFont(BookrUi.FONT_BODY);
+                        explainItem.addActionListener(evt -> {
+                            book.lastStudiedTopic = selectedText;
+                            BookrData.getInstance().save();
+                            if (BookrPrototypeApp.getInstance() != null) {
+                                BookrPrototypeApp.getInstance().selectScreen(16);
+                            }
+                        });
+                        
+                        JMenuItem askItem = new JMenuItem("Ask AI");
+                        askItem.setFont(BookrUi.FONT_BODY);
+                        askItem.addActionListener(evt -> {
+                            book.lastStudiedTopic = selectedText;
+                            BookrData.getInstance().save();
+                            if (BookrPrototypeApp.getInstance() != null) {
+                                BookrPrototypeApp.getInstance().selectScreen(17);
+                            }
+                        });
+                        
+                        JMenuItem summarizeItem = new JMenuItem("AI Summarize");
+                        summarizeItem.setFont(BookrUi.FONT_BODY);
+                        summarizeItem.addActionListener(evt -> {
+                            book.lastStudiedTopic = selectedText;
+                            BookrData.getInstance().save();
+                            if (BookrPrototypeApp.getInstance() != null) {
+                                BookrPrototypeApp.getInstance().selectScreen(18);
+                            }
+                        });
+                        
+                        menu.add(explainItem);
+                        menu.add(askItem);
+                        menu.add(summarizeItem);
+                        menu.show(textPane, e.getX(), e.getY());
+                    }
+                }
+            }
+        });
+
+        // Doc Toolbar
+        JPanel docToolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        docToolbar.setBackground(Color.WHITE);
+
+        JButton indexBtn = BookrUi.secondaryButton("Index");
+        indexBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(12);
+            }
+        });
+        
+        JButton searchBtn = BookrUi.secondaryButton("Search");
+        searchBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(14);
+            }
+        });
+
+        JButton visualsBtn = BookrUi.secondaryButton("Visuals");
+        visualsBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(15);
+            }
+        });
+
+        // Pagination controls
+        JButton prevBtn = BookrUi.secondaryButton("◀ Prev");
+        JTextField pageField = new JTextField(String.valueOf(book.lastOpenedPage), 3);
+        pageField.setHorizontalAlignment(JTextField.CENTER);
+        JLabel totalPagesLabel = BookrUi.label(" / " + book.pageCount, BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        JButton nextBtn = BookrUi.secondaryButton("Next ▶");
+
+        prevBtn.addActionListener(e -> {
+            int current = book.lastOpenedPage;
+            if (current > 1) {
+                refreshPage(book, current - 1, textPane, pageListPanel, pageField);
+            }
+        });
+
+        nextBtn.addActionListener(e -> {
+            int current = book.lastOpenedPage;
+            if (current < book.pageCount) {
+                refreshPage(book, current + 1, textPane, pageListPanel, pageField);
+            }
+        });
+
+        pageField.addActionListener(e -> {
+            try {
+                int pNum = Integer.parseInt(pageField.getText().trim());
+                if (pNum >= 1 && pNum <= book.pageCount) {
+                    refreshPage(book, pNum, textPane, pageListPanel, pageField);
+                } else {
+                    pageField.setText(String.valueOf(book.lastOpenedPage));
+                }
+            } catch (Exception ex) {
+                pageField.setText(String.valueOf(book.lastOpenedPage));
+            }
+        });
+
+        docToolbar.add(indexBtn);
+        docToolbar.add(searchBtn);
+        docToolbar.add(visualsBtn);
+        docToolbar.add(prevBtn);
+        docToolbar.add(pageField);
+        docToolbar.add(totalPagesLabel);
+        docToolbar.add(nextBtn);
+        docCard.add(docToolbar, BorderLayout.NORTH);
+
+        JPanel docViewContainer = new JPanel(new BorderLayout(0, 10));
+        docViewContainer.setBackground(Color.WHITE);
+        
+        JScrollPane docScroll = new JScrollPane(textPane);
+        docScroll.setBorder(null);
+        docViewContainer.add(docScroll, BorderLayout.CENTER);
+
+        // Dynamic concept visual analysis panel at bottom
+        JPanel diagramPanel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                
+                int w = getWidth();
+                int h = getHeight();
+                g2.setColor(BookrUi.COLOR_SOFT_PANEL);
+                g2.fillRoundRect(0, 0, w - 1, h - 1, 10, 10);
+                g2.setColor(BookrUi.COLOR_BORDER);
+                g2.drawRoundRect(0, 0, w - 1, h - 1, 10, 10);
+                
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(BookrUi.FONT_BODY_BOLD);
+                String msg = "Visual concept analysis generated for page " + (book != null ? book.lastOpenedPage : "1");
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(msg, (w - fm.stringWidth(msg)) / 2, h / 2 + 5);
+                g2.dispose();
+            }
+        };
+        diagramPanel.setPreferredSize(new Dimension(500, 70));
+        docViewContainer.add(diagramPanel, BorderLayout.SOUTH);
+        
+        docCard.add(docViewContainer, BorderLayout.CENTER);
+
+        // Right Panel: AI Study Tools
+        JPanel aiCard = BookrUi.cardPanel();
+        aiCard.setLayout(new GridBagLayout());
+        GridBagConstraints aiGbc = new GridBagConstraints();
+        aiGbc.gridx = 0;
+        aiGbc.gridy = 0;
+        aiGbc.fill = GridBagConstraints.HORIZONTAL;
+        aiGbc.weightx = 1.0;
+        aiGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel aiTitle = BookrUi.label("AI Study Tools", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        aiCard.add(aiTitle, aiGbc);
+
+        String[] aiTools = {"Explain Page", "Ask Chat", "Summarize Page", "Generate Quiz", "Generate Visual"};
+        int[] aiTargets = {16, 17, 18, 19, 22};
+        
+        JPanel toolsPanel = new JPanel(new GridLayout(5, 1, 0, 8));
+        toolsPanel.setBackground(Color.WHITE);
+
+        for (int i = 0; i < aiTools.length; i++) {
+            String tool = aiTools[i];
+            int target = aiTargets[i];
+            
+            JButton toolBtn = (i == 0) ? BookrUi.primaryButton(tool) : BookrUi.secondaryButton(tool);
+            toolBtn.addActionListener(e -> {
+                if (BookrPrototypeApp.getInstance() != null) {
+                    // Pre-fill active selection context if possible
+                    String sel = textPane.getSelectedText();
+                    if (sel != null && !sel.trim().isEmpty()) {
+                        book.lastStudiedTopic = sel;
+                    } else {
+                        // fallback to page text snippet
+                        String t = textPane.getText();
+                        if (t != null && t.length() > 100) {
+                            book.lastStudiedTopic = t.substring(0, 100) + "...";
+                        }
+                    }
+                    data.save();
+                    BookrPrototypeApp.getInstance().selectScreen(target);
+                }
+            });
+            toolsPanel.add(toolBtn);
+        }
+
+        aiGbc.gridy++;
+        aiCard.add(toolsPanel, aiGbc);
+
+        // Current Selection preview at the bottom
+        aiGbc.gridy++;
+        aiGbc.insets = new Insets(20, 0, 0, 0);
+        JPanel currentSelPanel = BookrUi.softPanel();
+        currentSelPanel.setLayout(new BorderLayout(0, 8));
+
+        JLabel curSelTitle = BookrUi.label("Reader Scope Selection", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        JLabel curSelText = BookrUi.label(
+            "<html>Select text inside the document viewer and right-click to trigger AI targeted actions.</html>", 
+            BookrUi.FONT_SMALL, 
+            BookrUi.COLOR_MUTED
+        );
+        currentSelPanel.add(curSelTitle, BorderLayout.NORTH);
+        currentSelPanel.add(curSelText, BorderLayout.CENTER);
+        aiCard.add(currentSelPanel, aiGbc);
+
+        // Assemble into JLayeredPane for Screen 13 Overlay Modal
+        JLayeredPane layeredPane = new JLayeredPane();
+        layeredPane.setLayout(null);
+
+        JPanel colsPanel = new JPanel(new BorderLayout());
+        colsPanel.setBackground(BookrUi.COLOR_BG);
+
+        pagesCard.setMinimumSize(new java.awt.Dimension(150, 200));
+        docCard.setMinimumSize(new java.awt.Dimension(450, 200));
+        aiCard.setMinimumSize(new java.awt.Dimension(250, 200));
+
+        final JSplitPane leftSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, pagesCard, docCard);
+        leftSplit.setBorder(null);
+        leftSplit.setDividerSize(6);
+        leftSplit.setBackground(BookrUi.COLOR_BG);
+
+        final JSplitPane mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftSplit, aiCard);
+        mainSplit.setResizeWeight(0.7);
+        mainSplit.setBorder(null);
+        mainSplit.setDividerSize(6);
+        mainSplit.setBackground(BookrUi.COLOR_BG);
+
+        colsPanel.add(mainSplit, BorderLayout.CENTER);
+
+        layeredPane.add(colsPanel, JLayeredPane.DEFAULT_LAYER);
+
+        if (selection) {
+            JPanel contextCard = BookrUi.cardPanel();
+            contextCard.setLayout(new GridBagLayout());
+            contextCard.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BookrUi.COLOR_PRIMARY, 2, true),
+                BorderFactory.createEmptyBorder(15, 15, 15, 15)
+            ));
+
+            GridBagConstraints ctxGbc = new GridBagConstraints();
+            ctxGbc.gridx = 0;
+            ctxGbc.gridy = 0;
+            ctxGbc.fill = GridBagConstraints.HORIZONTAL;
+            ctxGbc.weightx = 1.0;
+            ctxGbc.insets = new Insets(0, 0, 10, 0);
+
+            JLabel ctxTitle = BookrUi.label("Selected Text Actions", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_PRIMARY);
+            contextCard.add(ctxTitle, ctxGbc);
+
+            String[] ctxActions = {"Explain Selection", "Ask AI", "Summarize Selection", "Generate Quiz", "Generate Visual"};
+            int[] ctxTargets = {16, 17, 18, 19, 22};
+
+            for (int i = 0; i < ctxActions.length; i++) {
+                ctxGbc.gridy++;
+                ctxGbc.insets = new Insets(4, 0, 4, 0);
+                String action = ctxActions[i];
+                int target = ctxTargets[i];
+                JButton actionBtn = (i == 0) ? BookrUi.primaryButton(action) : BookrUi.secondaryButton(action);
+                actionBtn.addActionListener(e -> {
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        BookrPrototypeApp.getInstance().selectScreen(target);
+                    }
+                });
+                contextCard.add(actionBtn, ctxGbc);
+            }
+
+            ctxGbc.gridy++;
+            ctxGbc.insets = new Insets(10, 0, 0, 0);
+            JLabel cancelLink = new JLabel("Cancel Selection");
+            cancelLink.setFont(BookrUi.FONT_BODY_BOLD);
+            cancelLink.setForeground(BookrUi.COLOR_DANGER);
+            cancelLink.setHorizontalAlignment(SwingConstants.CENTER);
+            cancelLink.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            cancelLink.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent e) {
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        BookrPrototypeApp.getInstance().selectScreen(11);
+                    }
+                }
+            });
+            contextCard.add(cancelLink, ctxGbc);
+
+            layeredPane.add(contextCard, JLayeredPane.POPUP_LAYER);
+
+            final boolean[] initialSplitSet = new boolean[1];
+            layeredPane.addComponentListener(new java.awt.event.ComponentAdapter() {
+                @Override
+                public void componentResized(java.awt.event.ComponentEvent e) {
+                    int w = layeredPane.getWidth();
+                    int h = layeredPane.getHeight();
+                    colsPanel.setBounds(0, 0, w, h);
+                    
+                    if (!initialSplitSet[0] && w > 0) {
+                        leftSplit.setDividerLocation((int)(w * 0.16));
+                        mainSplit.setDividerLocation((int)(w * 0.72));
+                        initialSplitSet[0] = true;
+                    }
+                    
+                    int cw = 280;
+                    int ch = 330;
+                    contextCard.setBounds((w - cw) / 2, (h - ch) / 2, cw, ch);
+                }
+            });
+        } else {
+            final boolean[] initialSplitSet = new boolean[1];
+            layeredPane.addComponentListener(new java.awt.event.ComponentAdapter() {
+                @Override
+                public void componentResized(java.awt.event.ComponentEvent e) {
+                    int w = layeredPane.getWidth();
+                    int h = layeredPane.getHeight();
+                    colsPanel.setBounds(0, 0, w, h);
+                    
+                    if (!initialSplitSet[0] && w > 0) {
+                        leftSplit.setDividerLocation((int)(w * 0.16));
+                        mainSplit.setDividerLocation((int)(w * 0.72));
+                        initialSplitSet[0] = true;
+                    }
+                }
+            });
+        }
+
+        content.add(layeredPane, BorderLayout.CENTER);
+
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                pageListPanel.removeAll();
+                for (int i = 1; i <= book.pageCount; i++) {
+                    int pageNum = i;
+                    JPanel pageThumb = new JPanel(new BorderLayout());
+                    pageThumb.setBackground(Color.WHITE);
+                    pageThumb.setBorder(BorderFactory.createCompoundBorder(
+                        new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                        BorderFactory.createEmptyBorder(12, 10, 12, 10)
+                    ));
+                    
+                    JLabel thumbLbl = BookrUi.label("Page " + pageNum, BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+                    thumbLbl.setHorizontalAlignment(SwingConstants.CENTER);
+                    pageThumb.add(thumbLbl, BorderLayout.CENTER);
+                    pageThumb.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                    
+                    pageThumb.addMouseListener(new MouseAdapter() {
+                        @Override
+                        public void mouseClicked(MouseEvent e) {
+                            refreshPage(book, pageNum, textPane, pageListPanel, pageField);
+                        }
+                    });
+                    pageListPanel.add(pageThumb);
+                    pageListPanel.add(Box.createVerticalStrut(8));
+                }
+                
+                refreshPage(book, book.lastOpenedPage, textPane, pageListPanel, pageField);
+            }
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {}
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        return BookrUi.createShell(selection ? "Text Selection" : "Main PDF Reader", "Library", content);
+    }
+
+    private static JPanel autoGeneratedIndex() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        var data = BookrData.getInstance();
+        var book = data.getCurrentBook();
+
+        // 1. Content Toolbar (North)
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+
+        JLabel titleLabel = BookrUi.label(book != null ? "Auto-Generated Index: " + book.title : "Auto-Generated Index", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton backBtn = BookrUi.secondaryButton("Back to Reader");
+        backBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11); // Switch to Main PDF Reader
+            }
+        });
+        toolbar.add(backBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        if (book == null) {
+            JPanel empty = new JPanel(new GridBagLayout());
+            empty.setBackground(BookrUi.COLOR_BG);
+            empty.add(BookrUi.label("No active book selected.", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED));
+            content.add(empty, BorderLayout.CENTER);
+            return BookrUi.createShell("Auto-Generated Index", "Library", content);
+        }
+
+        // 2. Main Grid Layout (Center)
+        JPanel grid = new JPanel(new GridBagLayout());
+        grid.setBackground(BookrUi.COLOR_BG);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weighty = 1.0;
+
+        // Card 1: Book Structure
+        JPanel structCard = BookrUi.cardPanel();
+        structCard.setLayout(new GridBagLayout());
+        GridBagConstraints sGbc = new GridBagConstraints();
+        sGbc.gridx = 0;
+        sGbc.gridy = 0;
+        sGbc.fill = GridBagConstraints.HORIZONTAL;
+        sGbc.weightx = 1.0;
+        sGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel structTitle = BookrUi.label("Book Structure", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        structCard.add(structTitle, sGbc);
+
+        // Scrollable list of modules & chapters
+        JPanel listPanel = new JPanel();
+        listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
+        listPanel.setBackground(Color.WHITE);
+
+        sGbc.gridy++;
+        sGbc.weighty = 1.0;
+        sGbc.fill = GridBagConstraints.BOTH;
+        JScrollPane structScroll = new JScrollPane(listPanel);
+        structScroll.setBorder(null);
+        structCard.add(structScroll, sGbc);
+
+        // Card 2: Selected Section Details
+        JPanel detailsCard = BookrUi.cardPanel();
+        detailsCard.setLayout(new GridBagLayout());
+        GridBagConstraints dGbc = new GridBagConstraints();
+        dGbc.gridx = 0;
+        dGbc.gridy = 0;
+        dGbc.fill = GridBagConstraints.HORIZONTAL;
+        dGbc.weightx = 1.0;
+        dGbc.insets = new Insets(0, 0, 8, 0);
+
+        JLabel detailsTitle = BookrUi.label("Selected Section Details", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        detailsCard.add(detailsTitle, dGbc);
+
+        dGbc.gridy++;
+        dGbc.insets = new Insets(5, 0, 5, 0);
+        JLabel sectionName = BookrUi.label("Select a chapter", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        detailsCard.add(sectionName, dGbc);
+
+        dGbc.gridy++;
+        dGbc.insets = new Insets(0, 0, 15, 0);
+        JLabel metaLabel = BookrUi.label("Page -", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        detailsCard.add(metaLabel, dGbc);
+
+        // Preview Box
+        dGbc.gridy++;
+        dGbc.insets = new Insets(0, 0, 20, 0);
+        JPanel previewBox = BookrUi.softPanel();
+        previewBox.setLayout(new BorderLayout(0, 10));
+        
+        JLabel prevTitle = BookrUi.label("Preview", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        JLabel prevText = BookrUi.label("<html>Select a chapter to extract preview...</html>", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        
+        previewBox.add(prevTitle, BorderLayout.NORTH);
+        previewBox.add(prevText, BorderLayout.CENTER);
+        detailsCard.add(previewBox, dGbc);
+
+        // Card Buttons
+        dGbc.gridy++;
+        dGbc.insets = new Insets(10, 0, 0, 0);
+        JPanel cardBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        cardBtns.setBackground(Color.WHITE);
+
+        JButton openReaderBtn = BookrUi.primaryButton("Open in Reader");
+        openReaderBtn.setEnabled(false);
+
+        JButton askAiBtn = BookrUi.secondaryButton("Ask AI");
+        askAiBtn.setEnabled(false);
+
+        cardBtns.add(openReaderBtn);
+        cardBtns.add(Box.createHorizontalStrut(12));
+        cardBtns.add(askAiBtn);
+        detailsCard.add(cardBtns, dGbc);
+
+        final BookrData.OutlineItem[] activeSelection = new BookrData.OutlineItem[1];
+
+        openReaderBtn.addActionListener(e -> {
+            if (activeSelection[0] != null && BookrPrototypeApp.getInstance() != null) {
+                book.lastOpenedPage = activeSelection[0].pageNumber;
+                book.progress = (double) activeSelection[0].pageNumber / book.pageCount;
+                data.save();
+                BookrPrototypeApp.getInstance().selectScreen(11); // Switch to Main PDF Reader
+            }
+        });
+
+        askAiBtn.addActionListener(e -> {
+            if (activeSelection[0] != null && BookrPrototypeApp.getInstance() != null) {
+                book.lastStudiedTopic = activeSelection[0].title;
+                data.save();
+                BookrPrototypeApp.getInstance().selectScreen(17); // Switch to AI Ask Chat
+            }
+        });
+
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                listPanel.removeAll();
+                if (book.outline.isEmpty()) {
+                    listPanel.add(BookrUi.label("No outlines detected in PDF.", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED));
+                } else {
+                    for (var item : book.outline) {
+                        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
+                        boolean isCurrent = (book.lastOpenedPage >= item.pageNumber && 
+                                            (book.outline.indexOf(item) == book.outline.size() - 1 || 
+                                             book.lastOpenedPage < book.outline.get(book.outline.indexOf(item) + 1).pageNumber));
+                        row.setBackground(isCurrent ? new Color(232, 241, 255) : Color.WHITE);
+                        
+                        JLabel lbl = BookrUi.label(item.title + " (p. " + item.pageNumber + ")", isCurrent ? BookrUi.FONT_BODY_BOLD : BookrUi.FONT_BODY, isCurrent ? BookrUi.COLOR_PRIMARY : BookrUi.COLOR_TEXT);
+                        row.add(lbl);
+                        row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                        row.setBorder(BorderFactory.createEmptyBorder(2, 5, 2, 5));
+                        
+                        row.addMouseListener(new MouseAdapter() {
+                            @Override
+                            public void mouseClicked(MouseEvent e) {
+                                for (Component c : listPanel.getComponents()) {
+                                    if (c instanceof JPanel) {
+                                        c.setBackground(Color.WHITE);
+                                        for (Component inner : ((JPanel) c).getComponents()) {
+                                            if (inner instanceof JLabel) inner.setForeground(BookrUi.COLOR_TEXT);
+                                        }
+                                    }
+                                }
+                                row.setBackground(new Color(232, 241, 255));
+                                lbl.setForeground(BookrUi.COLOR_PRIMARY);
+                                activeSelection[0] = item;
+                                sectionName.setText(item.title);
+                                metaLabel.setText("Starts on Page " + item.pageNumber + " of " + book.pageCount);
+                                openReaderBtn.setEnabled(true);
+                                askAiBtn.setEnabled(true);
+
+                                prevText.setText("Loading section preview...");
+                                java.io.File file = new java.io.File(book.filePath);
+                                if (file.exists()) {
+                                    SwingWorker<String, Void> w = new SwingWorker<>() {
+                                        @Override
+                                        protected String doInBackground() throws Exception {
+                                            return getPageText(file, item.pageNumber);
+                                        }
+                                        @Override
+                                        protected void done() {
+                                            try {
+                                                String raw = get();
+                                                if (raw.length() > 200) raw = raw.substring(0, 200) + "...";
+                                                prevText.setText("<html>" + raw.replace("\n", "<br>") + "</html>");
+                                            } catch (Exception ex) {
+                                                prevText.setText("Failed to load preview.");
+                                            }
+                                        }
+                                    };
+                                    w.execute();
+                                } else {
+                                    prevText.setText("PDF file not found. Use real files on Dashboard.");
+                                }
+                            }
+                        });
+                        listPanel.add(row);
+                        listPanel.add(Box.createVerticalStrut(4));
+                    }
+                }
+                listPanel.revalidate();
+                listPanel.repaint();
+            }
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {}
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        // Card 3: Index Summary
+        JPanel summaryCard = BookrUi.cardPanel();
+        summaryCard.setLayout(new GridBagLayout());
+        GridBagConstraints smGbc = new GridBagConstraints();
+        smGbc.gridx = 0;
+        smGbc.gridy = 0;
+        smGbc.fill = GridBagConstraints.HORIZONTAL;
+        smGbc.weightx = 1.0;
+        smGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel summaryTitle = BookrUi.label("Index Summary", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        summaryCard.add(summaryTitle, smGbc);
+
+        JPanel rowsPanel = new JPanel();
+        rowsPanel.setLayout(new BoxLayout(rowsPanel, BoxLayout.Y_AXIS));
+        rowsPanel.setBackground(Color.WHITE);
+
+        int numChaps = book.outline.isEmpty() ? 5 : book.outline.size();
+        int numTopics = numChaps * 4;
+        int numKeywords = numChaps * 12;
+        int numFigures = numChaps * 2;
+
+        String[][] indexStats = {
+            {String.valueOf(numChaps), "Chapters"},
+            {String.valueOf(numTopics), "Topics"},
+            {String.valueOf(numKeywords), "Keywords"},
+            {String.valueOf(numFigures), "Figures"}
+        };
+
+        for (int i = 0; i < indexStats.length; i++) {
+            JPanel rowPanel = new JPanel(new BorderLayout(15, 0));
+            rowPanel.setBackground(BookrUi.COLOR_SOFT_PANEL);
+            rowPanel.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                BorderFactory.createEmptyBorder(10, 15, 10, 15)
+            ));
+            
+            JLabel numLabel = BookrUi.label(indexStats[i][0], BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_PRIMARY);
+            JLabel nameLabel = BookrUi.label(indexStats[i][1], BookrUi.FONT_BODY, BookrUi.COLOR_TEXT);
+            
+            rowPanel.add(numLabel, BorderLayout.WEST);
+            rowPanel.add(nameLabel, BorderLayout.CENTER);
+            
+            rowsPanel.add(rowPanel);
+            if (i < indexStats.length - 1) {
+                rowsPanel.add(Box.createVerticalStrut(10));
+            }
+        }
+        smGbc.gridy++;
+        summaryCard.add(rowsPanel, smGbc);
+
+        // Assemble columns
+        gbc.gridx = 0;
+        gbc.weightx = 0.35;
+        gbc.insets = new Insets(0, 0, 0, 16);
+        grid.add(structCard, gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 0.40;
+        gbc.insets = new Insets(0, 0, 0, 16);
+        grid.add(detailsCard, gbc);
+
+        gbc.gridx = 2;
+        gbc.weightx = 0.25;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        grid.add(summaryCard, gbc);
+
+        content.add(grid, BorderLayout.CENTER);
+
+        return BookrUi.createShell("Auto-Generated Index", "Library", content);
+    }
+
+    private static String[][] getVisualCaptionsAndSources(String bookTitle) {
+        String[] captions;
+        String[] sources;
+        if (bookTitle.contains("Mathematics")) {
+            captions = new String[]{
+                "Figure 2.1: Reflexive relation Venn diagram",
+                "Figure 2.2: Symmetric relation mapping graph",
+                "Table 2.3: Properties of binary relations",
+                "Equation 2.4: Injection function proof",
+                "Figure 2.5: Transitive relation graph",
+                "Figure 2.6: Hasse diagram of poset",
+                "Table 2.7: Cartesian product examples",
+                "Figure 2.8: Surjective function mapping"
+            };
+            sources = new String[]{
+                "Source: Page 42", "Source: Page 48", "Source: Page 55", "Source: Page 61",
+                "Source: Page 67", "Source: Page 75", "Source: Page 81", "Source: Page 89"
+            };
+        } else if (bookTitle.contains("Operating Systems")) {
+            captions = new String[]{
+                "Figure 3.1: Process state transition diagram",
+                "Figure 3.2: PCB (Process Control Block) layout",
+                "Table 3.3: CPU Scheduling algorithms compared",
+                "Equation 3.4: Banker's safety algorithm check",
+                "Figure 3.5: Multi-level feedback queue",
+                "Figure 3.6: Context switching timeline",
+                "Table 3.7: Thread vs Process attributes",
+                "Figure 3.8: Deadlock wait-for graph"
+            };
+            sources = new String[]{
+                "Source: Page 64", "Source: Page 70", "Source: Page 82", "Source: Page 95",
+                "Source: Page 104", "Source: Page 112", "Source: Page 120", "Source: Page 135"
+            };
+        } else if (bookTitle.contains("Database")) {
+            captions = new String[]{
+                "Figure 4.1: Entity-Relationship diagram",
+                "Figure 4.2: Relational schema layout",
+                "Table 4.3: Comparison of normalization forms",
+                "Equation 4.4: Relational algebra projection",
+                "Figure 4.5: B+ Tree indexing structure",
+                "Figure 4.6: Query execution plan tree",
+                "Table 4.7: ACID transaction properties",
+                "Figure 4.8: Concurrency control conflict graph"
+            };
+            sources = new String[]{
+                "Source: Page 97", "Source: Page 105", "Source: Page 120", "Source: Page 131",
+                "Source: Page 145", "Source: Page 156", "Source: Page 167", "Source: Page 180"
+            };
+        } else if (bookTitle.contains("Network")) {
+            captions = new String[]{
+                "Figure 6.1: TCP/IP vs OSI model layers",
+                "Figure 6.2: Three-way handshake sequence",
+                "Table 6.3: IPv4 vs IPv6 header fields",
+                "Equation 6.4: Shannon capacity formula",
+                "Figure 6.5: Routing table lookup tree",
+                "Figure 6.6: DNS hierarchy resolution flowchart",
+                "Table 6.7: Common application layer protocols",
+                "Figure 6.8: Sliding window sliding flow"
+            };
+            sources = new String[]{
+                "Source: Page 33", "Source: Page 45", "Source: Page 58", "Source: Page 71",
+                "Source: Page 82", "Source: Page 94", "Source: Page 108", "Source: Page 122"
+            };
+        } else if (bookTitle.contains("Software Engineering")) {
+            captions = new String[]{
+                "Figure 7.1: Agile Scrum workflow sprint cycle",
+                "Figure 7.2: Use Case Diagram for system actors",
+                "Table 7.3: Functional vs Non-functional requirements",
+                "Equation 7.4: Cyclomatic complexity formula",
+                "Figure 7.5: MVC (Model-View-Controller) topology",
+                "Figure 7.6: Git branching workflow",
+                "Table 7.7: Software testing types matrix",
+                "Figure 7.8: Class diagram inheritance structure"
+            };
+            sources = new String[]{
+                "Source: Page 51", "Source: Page 63", "Source: Page 75", "Source: Page 88",
+                "Source: Page 102", "Source: Page 115", "Source: Page 128", "Source: Page 140"
+            };
+        } else if (bookTitle.contains("Structures") || bookTitle.contains("Algorithms")) {
+            captions = new String[]{
+                "Figure 5.4: Chaining collision strategy",
+                "Figure 5.1: Hash function mapping",
+                "Table 5.2: Hashing strategies comparison",
+                "Equation 5.3: Load factor threshold",
+                "Figure 5.5: Linear probing illustration",
+                "Figure 5.2: Prime size bucket mapping",
+                "Table 5.3: Average case complexity",
+                "Figure 5.6: Quadratic probing diagram"
+            };
+            sources = new String[]{
+                "Source: Page 136", "Source: Page 120", "Source: Page 141", "Source: Page 131",
+                "Source: Page 129", "Source: Page 123", "Source: Page 144", "Source: Page 130"
+            };
+        } else {
+            captions = new String[]{
+                "Figure 1.1: Core concept architecture overview",
+                "Figure 1.2: System topology flowchart",
+                "Table 1.3: Comparative performance metrics",
+                "Equation 1.4: System efficiency formulation",
+                "Figure 1.5: Component layout diagram",
+                "Figure 1.6: Dynamic state transition map",
+                "Table 1.7: Key feature compatibility matrix",
+                "Figure 1.8: Integrated process sequence"
+            };
+            sources = new String[]{
+                "Source: Page 5", "Source: Page 12", "Source: Page 22", "Source: Page 35",
+                "Source: Page 48", "Source: Page 60", "Source: Page 75", "Source: Page 90"
+            };
+        }
+        return new String[][]{captions, sources};
+    }
+
+    private static List<SearchResult> getMockSearchResults(String bookTitle, String query) {
+        List<SearchResult> results = new ArrayList<>();
+        String lowerQuery = query.toLowerCase();
+        
+        if (bookTitle.contains("Mathematics")) {
+            if (lowerQuery.contains("relation") || lowerQuery.contains("reflexive") || lowerQuery.contains("symmetric")) {
+                results.add(new SearchResult(42, "...a relation R on set A is reflexive if for every element a in A, the pair (a, a) is in R. For example, the equality relation is reflexive...", "Chapter 2: Relations | Page 42"));
+                results.add(new SearchResult(48, "...symmetric relation implies that if (a, b) belongs to the relation, then (b, a) must also belong. This forms the basis of equivalence classes...", "Chapter 2: Relations | Page 48"));
+                results.add(new SearchResult(55, "...transitive property connects multiple pairs: if (a, b) and (b, c) are in R, then (a, c) is in R. We can analyze relations via Hasse diagrams...", "Chapter 2: Relations | Page 55"));
+            } else if (lowerQuery.contains("func") || lowerQuery.contains("inject") || lowerQuery.contains("surject")) {
+                results.add(new SearchResult(61, "...an injection (or one-to-one function) maps distinct elements of the domain to distinct elements of the codomain. No two elements map to the same target...", "Chapter 2: Functions | Page 61"));
+                results.add(new SearchResult(89, "...a surjection (or onto function) means that every element in the codomain B has a pre-image in the domain A. Thus, the range equals the codomain...", "Chapter 2: Functions | Page 89"));
+            } else {
+                results.add(new SearchResult(10, "...discrete mathematics structures include sets, graphs, trees, and logic. Mathematical induction is a key proof technique used throughout...", "Chapter 1: Foundations | Page 10"));
+            }
+        } else if (bookTitle.contains("Operating Systems")) {
+            if (lowerQuery.contains("process") || lowerQuery.contains("state") || lowerQuery.contains("wait")) {
+                results.add(new SearchResult(64, "...as a process executes, it changes state. The states include: New, Ready, Running, Waiting, and Terminated. The CPU scheduler schedules ready processes...", "Chapter 3: Processes | Page 64"));
+                results.add(new SearchResult(70, "...the Process Control Block (PCB) contains details such as the process ID, program counter, and state. When switching CPU, state must be saved to PCB...", "Chapter 3: Processes | Page 70"));
+                results.add(new SearchResult(135, "...deadlocks occur when a set of processes are in a waiting state, each holding a resource and waiting for another resource held by another process in the set...", "Chapter 3: Deadlocks | Page 135"));
+            } else if (lowerQuery.contains("schedule") || lowerQuery.contains("algorithm") || lowerQuery.contains("robin")) {
+                results.add(new SearchResult(82, "...CPU scheduling algorithms decide which ready process gets CPU time. Algorithms include FCFS, Shortest Job First (SJF), and preemptive Round Robin...", "Chapter 3: Scheduling | Page 82"));
+                results.add(new SearchResult(104, "...multi-level feedback queue scheduling allows a process to move between queues based on the CPU burst characteristics. This prevents starvation...", "Chapter 3: Scheduling | Page 104"));
+            } else {
+                results.add(new SearchResult(15, "...an operating system acts as an intermediary between the user of a computer and the computer hardware. Operating systems manage CPU, memory, and storage...", "Chapter 1: Introduction | Page 15"));
+            }
+        } else if (bookTitle.contains("Database")) {
+            if (lowerQuery.contains("relation") || lowerQuery.contains("schema") || lowerQuery.contains("sql")) {
+                results.add(new SearchResult(105, "...a relational database schema defines the logical design of the database. A table consists of row records and column attributes, identified by primary keys...", "Chapter 4: Schema | Page 105"));
+                results.add(new SearchResult(131, "...relational algebra provides a formal foundation for SQL queries. Operators include select, project, cartesian product, join, and set intersection...", "Chapter 4: Relational Algebra | Page 131"));
+            } else if (lowerQuery.contains("norm") || lowerQuery.contains("1nf") || lowerQuery.contains("dependency")) {
+                results.add(new SearchResult(120, "...normalization reduces data redundancy and prevents anomalies. First Normal Form (1NF) requires atomic attributes, while 2NF removes partial key dependencies...", "Chapter 4: Normalization | Page 120"));
+            } else {
+                results.add(new SearchResult(97, "...the Entity-Relationship (ER) model maps real world systems using entities, attributes, and relationships. It is converted to relational tables...", "Chapter 4: ER Models | Page 97"));
+            }
+        } else {
+            if (lowerQuery.contains("hash") || lowerQuery.contains("collision") || lowerQuery.contains("chain")) {
+                results.add(new SearchResult(120, "...hash functions compute an array index from key values. A collision occurs when two keys map to the same bucket. Chaining resolves this using lists...", "Chapter 5: Hashing | Page 120"));
+                results.add(new SearchResult(136, "...collision resolution by chaining stores collided elements in a linked list attached to the bucket index. Average search time remains O(1)...", "Chapter 5: Hashing | Page 136"));
+                results.add(new SearchResult(130, "...quadratic probing resolves collisions by checking slots h(k) + c1*i + c2*i^2 mod M. This avoids primary clustering seen in linear probing...", "Chapter 5: Hashing | Page 130"));
+            } else if (lowerQuery.contains("load") || lowerQuery.contains("factor") || lowerQuery.contains("size")) {
+                results.add(new SearchResult(131, "...the load factor lambda is defined as N / M. When lambda exceeds a threshold (typically 0.75), rehashing is triggered to double the bucket array size...", "Chapter 5: Hashing | Page 131"));
+                results.add(new SearchResult(123, "...using a prime number for the hash table size M minimizes collision rates by ensuring keys distribute uniformly across modulo arithmetic...", "Chapter 5: Hashing | Page 123"));
+            } else {
+                results.add(new SearchResult(25, "...fundamental data structures include arrays, linked lists, stacks, queues, and binary trees. Hash tables offer rapid key-value association lookups...", "Chapter 2: Fundamentals | Page 25"));
+            }
+        }
+        return results;
+    }
+
+    private static class SearchResult {
+        public int pageNum;
+        public String snippet;
+        public String title;
+        
+        public SearchResult(int pageNum, String snippet, String title) {
+            this.pageNum = pageNum;
+            this.snippet = snippet;
+            this.title = title;
+        }
+    }
+
+    private static SwingWorker<Void, SearchResult> activeSearchWorker;
+
+    private static JPanel searchInside() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        var data = BookrData.getInstance();
+        var book = data.getCurrentBook();
+
+        // 1. Content Toolbar (North)
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+
+        JLabel titleLabel = BookrUi.label(book != null ? "Search Inside: " + book.title : "Search Inside Book", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton backBtn = BookrUi.secondaryButton("Back to Reader");
+        backBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11); // Switch to Main PDF Reader
+            }
+        });
+        toolbar.add(backBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        if (book == null) {
+            JPanel empty = new JPanel(new GridBagLayout());
+            empty.setBackground(BookrUi.COLOR_BG);
+            empty.add(BookrUi.label("No active book selected.", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED));
+            content.add(empty, BorderLayout.CENTER);
+            return BookrUi.createShell("Search Inside Book", "Library", content);
+        }
+
+        // 2. Main Grid Layout (Center)
+        JPanel grid = new JPanel(new GridBagLayout());
+        grid.setBackground(BookrUi.COLOR_BG);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weighty = 1.0;
+
+        // Card 1: Filters
+        JPanel filtersCard = BookrUi.cardPanel();
+        filtersCard.setLayout(new GridBagLayout());
+        GridBagConstraints fGbc = new GridBagConstraints();
+        fGbc.gridx = 0;
+        fGbc.gridy = 0;
+        fGbc.fill = GridBagConstraints.HORIZONTAL;
+        fGbc.weightx = 1.0;
+        fGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel filtersTitle = BookrUi.label("Filters", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        filtersCard.add(filtersTitle, fGbc);
+
+        String[] filterOpts = {"Text passages", "Figures", "Tables", "Definitions", "Equations"};
+        for (String opt : filterOpts) {
+            fGbc.gridy++;
+            fGbc.insets = new Insets(5, 0, 5, 0);
+            JCheckBox cb = new JCheckBox(opt);
+            cb.setFont(BookrUi.FONT_BODY);
+            cb.setForeground(BookrUi.COLOR_TEXT);
+            cb.setBackground(Color.WHITE);
+            cb.setSelected(true);
+            filtersCard.add(cb, fGbc);
+        }
+
+        // Card 2: Search Results
+        JPanel resultsCard = BookrUi.cardPanel();
+        resultsCard.setLayout(new GridBagLayout());
+        GridBagConstraints rGbc = new GridBagConstraints();
+        rGbc.gridx = 0;
+        rGbc.gridy = 0;
+        rGbc.fill = GridBagConstraints.HORIZONTAL;
+        rGbc.weightx = 1.0;
+        rGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel resultsTitle = BookrUi.label("Search Results", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        resultsCard.add(resultsTitle, rGbc);
+
+        // Search Field
+        rGbc.gridy++;
+        JTextField searchField = new JTextField();
+        searchField.setFont(BookrUi.FONT_BODY);
+        resultsCard.add(searchField, rGbc);
+
+        // Results list
+        rGbc.gridy++;
+        rGbc.weighty = 1.0;
+        rGbc.fill = GridBagConstraints.BOTH;
+        JPanel resultsListPanel = new JPanel();
+        resultsListPanel.setLayout(new BoxLayout(resultsListPanel, BoxLayout.Y_AXIS));
+        resultsListPanel.setBackground(Color.WHITE);
+
+        JScrollPane resultsScroll = new JScrollPane(resultsListPanel);
+        resultsScroll.setBorder(null);
+        resultsCard.add(resultsScroll, rGbc);
+
+        // Card 3: Selected Result Preview
+        JPanel previewCard = BookrUi.cardPanel();
+        previewCard.setLayout(new GridBagLayout());
+        GridBagConstraints pGbc = new GridBagConstraints();
+        pGbc.gridx = 0;
+        pGbc.gridy = 0;
+        pGbc.fill = GridBagConstraints.HORIZONTAL;
+        pGbc.weightx = 1.0;
+        pGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel previewTitle = BookrUi.label("Selected Result Preview", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        previewCard.add(previewTitle, pGbc);
+
+        pGbc.gridy++;
+        pGbc.insets = new Insets(5, 0, 25, 0);
+        JLabel previewText = BookrUi.label("<html>Type a keyword and press Enter to search.</html>", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        previewCard.add(previewText, pGbc);
+
+        pGbc.gridy++;
+        pGbc.insets = new Insets(10, 0, 0, 0);
+        JPanel prevBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        prevBtns.setBackground(Color.WHITE);
+
+        JButton openResultBtn = BookrUi.primaryButton("Open Result");
+        openResultBtn.setEnabled(false);
+
+        JButton askAiBtn = BookrUi.secondaryButton("Ask AI");
+        askAiBtn.setEnabled(false);
+
+        prevBtns.add(openResultBtn);
+        prevBtns.add(Box.createHorizontalStrut(12));
+        prevBtns.add(askAiBtn);
+        previewCard.add(prevBtns, pGbc);
+
+        final SearchResult[] selectedResult = new SearchResult[1];
+
+        openResultBtn.addActionListener(e -> {
+            if (selectedResult[0] != null && BookrPrototypeApp.getInstance() != null) {
+                book.lastOpenedPage = selectedResult[0].pageNum;
+                book.progress = (double) selectedResult[0].pageNum / book.pageCount;
+                data.save();
+                BookrPrototypeApp.getInstance().selectScreen(11); // Switch to Main PDF Reader
+            }
+        });
+
+        askAiBtn.addActionListener(e -> {
+            if (selectedResult[0] != null && BookrPrototypeApp.getInstance() != null) {
+                book.lastStudiedTopic = selectedResult[0].snippet;
+                data.save();
+                BookrPrototypeApp.getInstance().selectScreen(17); // Switch to AI Ask Chat
+            }
+        });
+
+        java.awt.event.ActionListener searchTrigger = e -> {
+            String query = searchField.getText().trim();
+            if (query.isEmpty()) return;
+
+            if (activeSearchWorker != null && !activeSearchWorker.isDone()) {
+                activeSearchWorker.cancel(true);
+            }
+
+            resultsListPanel.removeAll();
+            resultsListPanel.add(BookrUi.label("Searching textbook pages...", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED));
+            resultsListPanel.revalidate();
+            resultsListPanel.repaint();
+
+            openResultBtn.setEnabled(false);
+            askAiBtn.setEnabled(false);
+            previewText.setText("<html>Searching...</html>");
+
+            java.io.File file = new java.io.File(book.filePath);
+            if (!file.exists()) {
+                activeSearchWorker = new SwingWorker<>() {
+                    @Override
+                    protected Void doInBackground() throws Exception {
+                        List<SearchResult> mockResults = getMockSearchResults(book.title, query);
+                        for (SearchResult res : mockResults) {
+                            if (isCancelled()) break;
+                            publish(res);
+                        }
+                        return null;
+                    }
+
+                    @Override
+                    protected void process(List<SearchResult> chunks) {
+                        if (isCancelled()) return;
+                        if (resultsListPanel.getComponentCount() > 0 && resultsListPanel.getComponent(0) instanceof JLabel) {
+                            resultsListPanel.removeAll();
+                        }
+                        
+                        for (var res : chunks) {
+                            JPanel rowPanel = new JPanel(new BorderLayout());
+                            rowPanel.setBackground(BookrUi.COLOR_SOFT_PANEL);
+                            rowPanel.setBorder(BorderFactory.createCompoundBorder(
+                                new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                                BorderFactory.createEmptyBorder(12, 12, 12, 12)
+                            ));
+                            
+                            JLabel resLbl = BookrUi.label(res.title, BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+                            rowPanel.add(resLbl, BorderLayout.CENTER);
+                            rowPanel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                            
+                            rowPanel.addMouseListener(new MouseAdapter() {
+                                @Override
+                                public void mouseClicked(MouseEvent e) {
+                                    for (Component c : resultsListPanel.getComponents()) {
+                                        if (c instanceof JPanel row) {
+                                            row.setBorder(BorderFactory.createCompoundBorder(
+                                                new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                                                BorderFactory.createEmptyBorder(12, 12, 12, 12)
+                                            ));
+                                            for (Component inner : row.getComponents()) {
+                                                if (inner instanceof JLabel) inner.setForeground(BookrUi.COLOR_TEXT);
+                                            }
+                                        }
+                                    }
+                                    rowPanel.setBorder(BorderFactory.createCompoundBorder(
+                                        new LineBorder(BookrUi.COLOR_PRIMARY, 1, true),
+                                        BorderFactory.createEmptyBorder(12, 12, 12, 12)
+                                    ));
+                                    resLbl.setForeground(BookrUi.COLOR_PRIMARY);
+                                    selectedResult[0] = res;
+                                    previewText.setText("<html>" + res.snippet + "</html>");
+                                    openResultBtn.setEnabled(true);
+                                    askAiBtn.setEnabled(true);
+                                }
+                            });
+                            resultsListPanel.add(rowPanel);
+                            resultsListPanel.add(Box.createVerticalStrut(8));
+                        }
+                        resultsListPanel.revalidate();
+                        resultsListPanel.repaint();
+                    }
+
+                    @Override
+                    protected void done() {
+                        if (isCancelled()) return;
+                        if (resultsListPanel.getComponentCount() == 0) {
+                            resultsListPanel.removeAll();
+                            resultsListPanel.add(BookrUi.label("No matches found.", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED));
+                            previewText.setText("<html>No preview available.</html>");
+                            resultsListPanel.revalidate();
+                            resultsListPanel.repaint();
+                        } else {
+                            Component first = resultsListPanel.getComponent(0);
+                            if (first instanceof JPanel row) {
+                                row.dispatchEvent(new MouseEvent(row, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 10, 10, 1, false));
+                            }
+                        }
+                    }
+                };
+                activeSearchWorker.execute();
+                return;
+            }
+
+            activeSearchWorker = new SwingWorker<>() {
+                @Override
+                protected Void doInBackground() throws Exception {
+                    try (var doc = org.apache.pdfbox.pdmodel.PDDocument.load(file)) {
+                        var stripper = new org.apache.pdfbox.text.PDFTextStripper();
+                        int maxPages = doc.getNumberOfPages();
+                        int matches = 0;
+                        for (int i = 1; i <= maxPages; i++) {
+                            if (isCancelled()) break;
+                            stripper.setStartPage(i);
+                            stripper.setEndPage(i);
+                            String text = stripper.getText(doc);
+                            if (text != null) {
+                                int idx = text.toLowerCase().indexOf(query.toLowerCase());
+                                if (idx != -1) {
+                                    int start = Math.max(0, idx - 40);
+                                    int end = Math.min(text.length(), idx + query.length() + 80);
+                                    String snippet = text.substring(start, end).replace('\n', ' ').trim() + "...";
+                                    
+                                    String chapTitle = "Page " + i;
+                                    for (var ch : book.outline) {
+                                        if (i >= ch.pageNumber) {
+                                            chapTitle = ch.title + " | Page " + i;
+                                        }
+                                    }
+                                    
+                                    publish(new SearchResult(i, snippet, chapTitle));
+                                    matches++;
+                                    if (matches >= 40) break;
+                                }
+                            }
+                        }
+                    }
+                    return null;
+                }
+
+                @Override
+                protected void process(List<SearchResult> chunks) {
+                    if (isCancelled()) return;
+                    if (resultsListPanel.getComponentCount() > 0 && resultsListPanel.getComponent(0) instanceof JLabel) {
+                        resultsListPanel.removeAll();
+                    }
+                    
+                    for (var res : chunks) {
+                        JPanel rowPanel = new JPanel(new BorderLayout());
+                        rowPanel.setBackground(BookrUi.COLOR_SOFT_PANEL);
+                        rowPanel.setBorder(BorderFactory.createCompoundBorder(
+                            new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                            BorderFactory.createEmptyBorder(12, 12, 12, 12)
+                        ));
+                        
+                        JLabel resLbl = BookrUi.label(res.title, BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+                        rowPanel.add(resLbl, BorderLayout.CENTER);
+                        rowPanel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                        
+                        rowPanel.addMouseListener(new MouseAdapter() {
+                            @Override
+                            public void mouseClicked(MouseEvent e) {
+                                for (Component c : resultsListPanel.getComponents()) {
+                                    if (c instanceof JPanel row) {
+                                        row.setBorder(BorderFactory.createCompoundBorder(
+                                            new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                                            BorderFactory.createEmptyBorder(12, 12, 12, 12)
+                                        ));
+                                        for (Component inner : row.getComponents()) {
+                                            if (inner instanceof JLabel) inner.setForeground(BookrUi.COLOR_TEXT);
+                                        }
+                                    }
+                                }
+                                rowPanel.setBorder(BorderFactory.createCompoundBorder(
+                                    new LineBorder(BookrUi.COLOR_PRIMARY, 1, true),
+                                    BorderFactory.createEmptyBorder(12, 12, 12, 12)
+                                ));
+                                resLbl.setForeground(BookrUi.COLOR_PRIMARY);
+                                selectedResult[0] = res;
+                                previewText.setText("<html>" + res.snippet + "</html>");
+                                openResultBtn.setEnabled(true);
+                                askAiBtn.setEnabled(true);
+                            }
+                        });
+                        resultsListPanel.add(rowPanel);
+                        resultsListPanel.add(Box.createVerticalStrut(8));
+                    }
+                    resultsListPanel.revalidate();
+                    resultsListPanel.repaint();
+                }
+
+                @Override
+                protected void done() {
+                    if (isCancelled()) return;
+                    if (resultsListPanel.getComponentCount() == 0) {
+                        resultsListPanel.removeAll();
+                        resultsListPanel.add(BookrUi.label("No matches found.", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED));
+                        previewText.setText("<html>No preview available.</html>");
+                        resultsListPanel.revalidate();
+                        resultsListPanel.repaint();
+                    } else {
+                        Component first = resultsListPanel.getComponent(0);
+                        if (first instanceof JPanel row) {
+                            row.dispatchEvent(new MouseEvent(row, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 10, 10, 1, false));
+                        }
+                    }
+                }
+            };
+            activeSearchWorker.execute();
+        };
+
+        searchField.addActionListener(searchTrigger);
+
+        // Assemble columns
+        gbc.gridx = 0;
+        gbc.weightx = 0.25;
+        gbc.insets = new Insets(0, 0, 0, 16);
+        grid.add(filtersCard, gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 0.45;
+        gbc.insets = new Insets(0, 0, 0, 16);
+        grid.add(resultsCard, gbc);
+
+        gbc.gridx = 2;
+        gbc.weightx = 0.30;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        grid.add(previewCard, gbc);
+
+        content.add(grid, BorderLayout.CENTER);
+
+        return BookrUi.createShell("Search Inside Book", "Library", content);
+    }
+
+    private static JPanel visualViewer() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // 1. Content Toolbar (North)
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+
+        JLabel titleLabel = BookrUi.label("Image / Diagram / Table Viewer", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton backBtn = BookrUi.secondaryButton("Back to Reader");
+        backBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11); // Switch to Main PDF Reader
+            }
+        });
+        toolbar.add(backBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // 2. Main Grid Layout (Center)
+        JPanel grid = new JPanel(new GridBagLayout());
+        grid.setBackground(BookrUi.COLOR_BG);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weighty = 1.0;
+
+        // Card 1: Visual Filters
+        JPanel filtersCard = BookrUi.cardPanel();
+        filtersCard.setLayout(new GridBagLayout());
+        GridBagConstraints fGbc = new GridBagConstraints();
+        fGbc.gridx = 0;
+        fGbc.gridy = 0;
+        fGbc.fill = GridBagConstraints.HORIZONTAL;
+        fGbc.weightx = 1.0;
+        fGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel filtersTitle = BookrUi.label("Visual Filters", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        filtersCard.add(filtersTitle, fGbc);
+
+        String[] filterOpts = {"Diagrams", "Tables", "Equations", "Figures"};
+        for (String opt : filterOpts) {
+            fGbc.gridy++;
+            fGbc.insets = new Insets(5, 0, 5, 0);
+            JCheckBox cb = new JCheckBox(opt);
+            cb.setFont(BookrUi.FONT_BODY);
+            cb.setForeground(BookrUi.COLOR_TEXT);
+            cb.setBackground(Color.WHITE);
+            cb.setSelected(true);
+            filtersCard.add(cb, fGbc);
+        }
+
+        // Card 2: Extracted Visual Gallery
+        JPanel galleryCard = BookrUi.cardPanel();
+        galleryCard.setLayout(new BorderLayout(0, 15));
+
+        JLabel galleryTitle = BookrUi.label("Extracted Visual Gallery", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        galleryCard.add(galleryTitle, BorderLayout.NORTH);
+
+        JPanel thumbsGrid = new JPanel(new GridLayout(2, 4, 12, 12));
+        thumbsGrid.setBackground(Color.WHITE);
+
+        var book = BookrData.getInstance().getCurrentBook();
+        String bookTitle = book != null ? book.title : "";
+        String[][] capSrc = getVisualCaptionsAndSources(bookTitle);
+        String[] captions = capSrc[0];
+        String[] sources = capSrc[1];
+
+        JLabel captionLabel = BookrUi.label(captions[0], BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        JLabel sourceLabel = BookrUi.label(sources[0], BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+
+        VisualDetailPanel selectedVisualPanel = new VisualDetailPanel();
+
+        for (int i = 0; i < 8; i++) {
+            final int index = i;
+            JPanel thumb = new JPanel() {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    super.paintComponent(g);
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    
+                    int w = getWidth();
+                    int h = getHeight();
+                    g2.setColor(new Color(248, 250, 252));
+                    g2.fillRoundRect(0, 0, w - 1, h - 1, 10, 10);
+                    g2.setColor(BookrUi.COLOR_BORDER);
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, 10, 10);
+
+                    // Draw a mini graphic preview inside
+                    g2.setColor(new Color(239, 246, 255));
+                    g2.fillRoundRect(8, 8, w - 16, h - 38, 6, 6);
+                    g2.setColor(new Color(191, 219, 254));
+                    g2.drawRoundRect(8, 8, w - 16, h - 38, 6, 6);
+                    
+                    // Simple schematic lines to indicate it's a preview
+                    g2.setColor(new Color(147, 197, 253));
+                    if (index % 3 == 0) {
+                        // draw mini diagram boxes
+                        g2.fillRect(15, 18, 15, 10);
+                        g2.fillRect(38, 18, 15, 10);
+                        g2.drawLine(30, 23, 38, 23);
+                    } else if (index % 3 == 1) {
+                        // draw mini lines/table
+                        g2.drawLine(15, 15, 45, 15);
+                        g2.drawLine(15, 23, 45, 23);
+                        g2.drawLine(15, 31, 45, 31);
+                    } else {
+                        // draw mini equation/text
+                        g2.setFont(new Font("Monospaced", Font.BOLD, 10));
+                        g2.drawString("f(x)=y", 14, 25);
+                    }
+
+                    g2.setColor(BookrUi.COLOR_TEXT);
+                    g2.setFont(BookrUi.FONT_SMALL);
+                    FontMetrics fm = g2.getFontMetrics();
+                    String lbl = captions[index].split(":")[0];
+                    if (lbl.length() > 10) lbl = lbl.substring(0, 10);
+                    g2.drawString(lbl, (w - fm.stringWidth(lbl)) / 2, h - 12);
+
+                    g2.dispose();
+                }
+            };
+            thumb.setPreferredSize(new Dimension(100, 120));
+            thumb.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(i == 0 ? BookrUi.COLOR_PRIMARY : BookrUi.COLOR_BORDER, 1, true),
+                BorderFactory.createEmptyBorder(2, 2, 2, 2)
+            ));
+            thumb.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            
+            thumb.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent e) {
+                    for (Component c : thumbsGrid.getComponents()) {
+                        if (c instanceof JPanel) {
+                            ((JPanel) c).setBorder(BorderFactory.createCompoundBorder(
+                                new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                                BorderFactory.createEmptyBorder(2, 2, 2, 2)
+                            ));
+                        }
+                    }
+                    thumb.setBorder(BorderFactory.createCompoundBorder(
+                        new LineBorder(BookrUi.COLOR_PRIMARY, 1, true),
+                        BorderFactory.createEmptyBorder(2, 2, 2, 2)
+                    ));
+                    
+                    captionLabel.setText(captions[index]);
+                    sourceLabel.setText(sources[index]);
+                    selectedVisualPanel.setSelectedIndex(index);
+                }
+            });
+            thumbsGrid.add(thumb);
+        }
+
+        galleryCard.add(thumbsGrid, BorderLayout.CENTER);
+
+        // Card 3: Selected Visual Card
+        JPanel previewCard = BookrUi.cardPanel();
+        previewCard.setLayout(new GridBagLayout());
+        GridBagConstraints pGbc = new GridBagConstraints();
+        pGbc.gridx = 0;
+        pGbc.gridy = 0;
+        pGbc.fill = GridBagConstraints.HORIZONTAL;
+        pGbc.weightx = 1.0;
+        pGbc.insets = new Insets(0, 0, 12, 0);
+
+        JLabel previewTitle = BookrUi.label("Selected Visual", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        previewCard.add(previewTitle, pGbc);
+
+        pGbc.gridy++;
+        pGbc.weighty = 1.0;
+        pGbc.fill = GridBagConstraints.BOTH;
+        pGbc.insets = new Insets(0, 0, 15, 0);
+        selectedVisualPanel.setPreferredSize(new Dimension(380, 200));
+        previewCard.add(selectedVisualPanel, pGbc);
+
+        pGbc.gridy++;
+        pGbc.weighty = 0.0;
+        pGbc.fill = GridBagConstraints.HORIZONTAL;
+        pGbc.insets = new Insets(0, 0, 4, 0);
+        previewCard.add(captionLabel, pGbc);
+
+        pGbc.gridy++;
+        pGbc.insets = new Insets(0, 0, 20, 0);
+        previewCard.add(sourceLabel, pGbc);
+
+        pGbc.gridy++;
+        pGbc.insets = new Insets(10, 0, 0, 0);
+        JPanel prevBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        prevBtns.setBackground(Color.WHITE);
+
+        JButton explainBtn = BookrUi.primaryButton("Explain Visual");
+        explainBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(16); // Switch to AI Explain
+            }
+        });
+
+        JButton exportBtn = BookrUi.secondaryButton("Export");
+        exportBtn.addActionListener(e -> {
+            JOptionPane.showMessageDialog(content, "Visual exported successfully to local workspace!", "Export Complete", JOptionPane.INFORMATION_MESSAGE);
+        });
+
+        prevBtns.add(explainBtn);
+        prevBtns.add(Box.createHorizontalStrut(12));
+        prevBtns.add(exportBtn);
+        previewCard.add(prevBtns, pGbc);
+
+        // Assemble columns
+        gbc.gridx = 0;
+        gbc.weightx = 0.22;
+        gbc.insets = new Insets(0, 0, 0, 16);
+        grid.add(filtersCard, gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 0.48;
+        gbc.insets = new Insets(0, 0, 0, 16);
+        grid.add(galleryCard, gbc);
+
+        gbc.gridx = 2;
+        gbc.weightx = 0.30;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        grid.add(previewCard, gbc);
+
+        content.add(grid, BorderLayout.CENTER);
+
+        // Add ancestor listener to update diagrams dynamically when switching books
+        final VisualDetailPanel finalSelectedVisualPanel = selectedVisualPanel;
+        final JLabel finalCaptionLabel = captionLabel;
+        final JLabel finalSourceLabel = sourceLabel;
+        final JPanel finalThumbsGrid = thumbsGrid;
+        
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                var book = BookrData.getInstance().getCurrentBook();
+                String bookTitle = book != null ? book.title : "";
+                String[][] capSrc = getVisualCaptionsAndSources(bookTitle);
+                final String[] captions = capSrc[0];
+                final String[] sources = capSrc[1];
+                
+                finalCaptionLabel.setText(captions[0]);
+                finalSourceLabel.setText(sources[0]);
+                finalSelectedVisualPanel.setSelectedIndex(0);
+                
+                finalThumbsGrid.removeAll();
+                for (int i = 0; i < 8; i++) {
+                    final int index = i;
+                    JPanel thumb = new JPanel() {
+                        @Override
+                        protected void paintComponent(Graphics g) {
+                            super.paintComponent(g);
+                            Graphics2D g2 = (Graphics2D) g.create();
+                            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                            
+                            int w = getWidth();
+                            int h = getHeight();
+                            g2.setColor(new Color(248, 250, 252));
+                            g2.fillRoundRect(0, 0, w - 1, h - 1, 10, 10);
+                            g2.setColor(BookrUi.COLOR_BORDER);
+                            g2.drawRoundRect(0, 0, w - 1, h - 1, 10, 10);
+        
+                            // Draw a mini graphic preview inside
+                            g2.setColor(new Color(239, 246, 255));
+                            g2.fillRoundRect(8, 8, w - 16, h - 38, 6, 6);
+                            g2.setColor(new Color(191, 219, 254));
+                            g2.drawRoundRect(8, 8, w - 16, h - 38, 6, 6);
+                            
+                            // Simple schematic lines to indicate it's a preview
+                            g2.setColor(new Color(147, 197, 253));
+                            if (index % 3 == 0) {
+                                g2.fillRect(15, 18, 15, 10);
+                                g2.fillRect(38, 18, 15, 10);
+                                g2.drawLine(30, 23, 38, 23);
+                            } else if (index % 3 == 1) {
+                                g2.drawLine(15, 15, 45, 15);
+                                g2.drawLine(15, 23, 45, 23);
+                                g2.drawLine(15, 31, 45, 31);
+                            } else {
+                                g2.setFont(new Font("Monospaced", Font.BOLD, 10));
+                                g2.drawString("f(x)=y", 14, 25);
+                            }
+        
+                            g2.setColor(BookrUi.COLOR_TEXT);
+                            g2.setFont(BookrUi.FONT_SMALL);
+                            FontMetrics fm = g2.getFontMetrics();
+                            String lbl = captions[index].split(":")[0];
+                            if (lbl.length() > 10) lbl = lbl.substring(0, 10);
+                            g2.drawString(lbl, (w - fm.stringWidth(lbl)) / 2, h - 12);
+        
+                            g2.dispose();
+                        }
+                    };
+                    thumb.setPreferredSize(new Dimension(100, 120));
+                    thumb.setBorder(BorderFactory.createCompoundBorder(
+                        new LineBorder(i == 0 ? BookrUi.COLOR_PRIMARY : BookrUi.COLOR_BORDER, 1, true),
+                        BorderFactory.createEmptyBorder(2, 2, 2, 2)
+                    ));
+                    thumb.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                    
+                    thumb.addMouseListener(new java.awt.event.MouseAdapter() {
+                        @Override
+                        public void mouseClicked(java.awt.event.MouseEvent e) {
+                            for (Component c : finalThumbsGrid.getComponents()) {
+                                if (c instanceof JPanel) {
+                                    ((JPanel) c).setBorder(BorderFactory.createCompoundBorder(
+                                        new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                                        BorderFactory.createEmptyBorder(2, 2, 2, 2)
+                                    ));
+                                }
+                            }
+                            thumb.setBorder(BorderFactory.createCompoundBorder(
+                                new LineBorder(BookrUi.COLOR_PRIMARY, 1, true),
+                                BorderFactory.createEmptyBorder(2, 2, 2, 2)
+                            ));
+                            
+                            finalCaptionLabel.setText(captions[index]);
+                            finalSourceLabel.setText(sources[index]);
+                            finalSelectedVisualPanel.setSelectedIndex(index);
+                        }
+                    });
+                    finalThumbsGrid.add(thumb);
+                }
+                finalThumbsGrid.revalidate();
+                finalThumbsGrid.repaint();
+            }
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {}
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        return BookrUi.createShell("Visual Viewer", "Library", content);
+    }
+
+    private static JPanel aiScreen(String kind) {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // 1. Content Toolbar (North)
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+
+        JLabel titleLabel = BookrUi.label("AI " + kind, BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton changeScopeBtn = BookrUi.secondaryButton("Change Scope");
+        changeScopeBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(23); // Go to Context Scope Selection (Screen 23)
+            }
+        });
+        toolbar.add(changeScopeBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // 2. Main Grid Layout (Center)
+        JPanel grid = new JPanel(new GridBagLayout());
+        grid.setBackground(BookrUi.COLOR_BG);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weighty = 1.0;
+
+        // Card 1 (Left): Current Context
+        JPanel contextCard = BookrUi.cardPanel();
+        contextCard.setLayout(new GridBagLayout());
+        GridBagConstraints cGbc = new GridBagConstraints();
+        cGbc.gridx = 0;
+        cGbc.gridy = 0;
+        cGbc.fill = GridBagConstraints.HORIZONTAL;
+        cGbc.weightx = 1.0;
+        cGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel contextTitle = BookrUi.label("Current Context", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        contextCard.add(contextTitle, cGbc);
+
+        var book = BookrData.getInstance().getCurrentBook();
+        String bookTitle = book != null ? book.title : "No textbook selected";
+        String chapterTitle = "No chapter selected";
+        String pagesText = "Page 1";
+        
+        if (book != null) {
+            pagesText = "Page " + book.lastOpenedPage;
+            chapterTitle = "Chapter Index";
+            if (book.outline != null && !book.outline.isEmpty()) {
+                int currentPage = book.lastOpenedPage;
+                String bestChapter = book.outline.get(0).title;
+                for (var outlineItem : book.outline) {
+                    if (currentPage >= outlineItem.pageNumber) {
+                        bestChapter = outlineItem.title;
+                    } else {
+                        break;
+                    }
+                }
+                chapterTitle = bestChapter;
+            }
+        }
+
+        String[] contextRows = {
+            bookTitle,
+            chapterTitle,
+            pagesText
+        };
+        for (String rowText : contextRows) {
+            cGbc.gridy++;
+            cGbc.insets = new Insets(4, 0, 4, 0);
+            JPanel rowPanel = BookrUi.softPanel();
+            rowPanel.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                BorderFactory.createEmptyBorder(10, 12, 10, 12)
+            ));
+            rowPanel.setLayout(new BorderLayout());
+            rowPanel.add(BookrUi.label(rowText, BookrUi.FONT_BODY, BookrUi.COLOR_MUTED), BorderLayout.CENTER);
+            contextCard.add(rowPanel, cGbc);
+        }
+
+        // Card 2 (Center): Explain / Ask Chat / Summarize main panel
+        JPanel centerCard = BookrUi.cardPanel();
+        centerCard.setLayout(new GridBagLayout());
+        GridBagConstraints cnGbc = new GridBagConstraints();
+        cnGbc.gridx = 0;
+        cnGbc.gridy = 0;
+        cnGbc.fill = GridBagConstraints.HORIZONTAL;
+        cnGbc.weightx = 1.0;
+        cnGbc.insets = new Insets(0, 0, 15, 0);
+
+        String centerTitle = switch (kind) {
+            case "Explain" -> "Structured Explanation";
+            case "Ask Chat" -> "AI Chat";
+            default -> "Generated Summary"; // Summarize
+        };
+        JLabel mainTitle = BookrUi.label(centerTitle, BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        centerCard.add(mainTitle, cnGbc);
+
+        if (kind.equals("Ask Chat")) {
+            cnGbc.gridy++;
+            cnGbc.weighty = 1.0;
+            cnGbc.fill = GridBagConstraints.BOTH;
+            
+            JPanel chatPanel = new JPanel();
+            chatPanel.setLayout(new BoxLayout(chatPanel, BoxLayout.Y_AXIS));
+            chatPanel.setBackground(Color.WHITE);
+            
+            JScrollPane chatScroll = new JScrollPane(chatPanel);
+            chatScroll.setBorder(BorderFactory.createLineBorder(BookrUi.COLOR_BORDER, 1, true));
+            centerCard.add(chatScroll, cnGbc);
+            
+            cnGbc.gridy++;
+            cnGbc.weighty = 0.0;
+            cnGbc.fill = GridBagConstraints.HORIZONTAL;
+            cnGbc.insets = new Insets(10, 0, 15, 0);
+            JTextField inputField = BookrUi.placeholderField("Ask a follow-up question...");
+            centerCard.add(inputField, cnGbc);
+            
+            String selectedText = (book != null && book.lastStudiedTopic != null) ? book.lastStudiedTopic : "";
+            if (!selectedText.isEmpty()) {
+                addChatMessage(chatPanel, chatScroll, "Bookr AI", "I see you highlighted this passage:\n\n\"" + (selectedText.length() > 120 ? selectedText.substring(0, 120) + "..." : selectedText) + "\"\n\nHow can I help you understand this?", false);
+            } else {
+                addChatMessage(chatPanel, chatScroll, "Bookr AI", "Hi! I am your AI study assistant. Ask me anything about the textbook \"" + bookTitle + "\".", false);
+            }
+            
+            inputField.addActionListener(e -> {
+                String userQuery = inputField.getText().trim();
+                if (userQuery.isEmpty()) return;
+                
+                addChatMessage(chatPanel, chatScroll, "Student", userQuery, true);
+                inputField.setText("");
+                inputField.setEnabled(false);
+                
+                // Add thinking message row
+                JPanel thinkingRow = new JPanel(new BorderLayout());
+                thinkingRow.setOpaque(false);
+                JPanel bubble = new JPanel(new BorderLayout());
+                bubble.setBackground(BookrUi.COLOR_SOFT_PANEL);
+                bubble.setBorder(BorderFactory.createCompoundBorder(
+                    new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                    BorderFactory.createEmptyBorder(10, 14, 10, 14)
+                ));
+                JLabel textLbl = BookrUi.label("<html><b>Bookr AI:</b><br><i>Thinking...</i></html>", BookrUi.FONT_BODY, BookrUi.COLOR_TEXT);
+                bubble.add(textLbl, BorderLayout.CENTER);
+                thinkingRow.add(bubble, BorderLayout.WEST);
+                chatPanel.add(thinkingRow);
+                chatPanel.add(Box.createVerticalStrut(10));
+                chatPanel.revalidate();
+                chatPanel.repaint();
+                
+                SwingUtilities.invokeLater(() -> {
+                    var bar = chatScroll.getVerticalScrollBar();
+                    bar.setValue(bar.getMaximum());
+                });
+                
+                String promptText = buildAiPrompt("Chat", userQuery, selectedText);
+                
+                SwingWorker<String, Void> worker = new SwingWorker<>() {
+                    @Override
+                    protected String doInBackground() throws Exception {
+                        return callAi(promptText);
+                    }
+                    @Override
+                    protected void done() {
+                        chatPanel.remove(thinkingRow);
+                        inputField.setEnabled(true);
+                        inputField.requestFocusInWindow();
+                        try {
+                            String aiResponse = get();
+                            addChatMessage(chatPanel, chatScroll, "Bookr AI", aiResponse, false);
+                        } catch (Exception ex) {
+                            ex.printStackTrace();
+                            addChatMessage(chatPanel, chatScroll, "Bookr AI", "Error generating response: " + ex.getMessage(), false);
+                        }
+                    }
+                };
+                worker.execute();
+            });
+            
+        } else { // Explain or Summarize
+            cnGbc.gridy++;
+            cnGbc.weighty = 1.0;
+            cnGbc.fill = GridBagConstraints.BOTH;
+            
+            JTextPane responsePane = new JTextPane();
+            responsePane.setContentType("text/html");
+            responsePane.setEditable(false);
+            responsePane.setBackground(Color.WHITE);
+            responsePane.setSelectionColor(new Color(254, 240, 138));
+            responsePane.setSelectedTextColor(Color.BLACK);
+            responsePane.setCaret(new javax.swing.text.DefaultCaret() {
+                @Override
+                public void focusLost(java.awt.event.FocusEvent e) {
+                    // Keep selection visible even when focus is lost
+                }
+                @Override
+                public void setSelectionVisible(boolean visible) {
+                    super.setSelectionVisible(true);
+                }
+            });
+            JScrollPane responseScroll = new JScrollPane(responsePane);
+            responseScroll.setBorder(BorderFactory.createLineBorder(BookrUi.COLOR_BORDER, 1, true));
+            centerCard.add(responseScroll, cnGbc);
+
+            // Trigger background worker
+            responsePane.setText("<html><body><p style='color:#475569;'><i>Generating AI " + kind + "... Please wait.</i></p></body></html>");
+            
+            String selectedText = (book != null && book.lastStudiedTopic != null) ? book.lastStudiedTopic : "";
+            String promptText = buildAiPrompt(kind, "", selectedText);
+            
+            SwingWorker<String, Void> worker = new SwingWorker<>() {
+                @Override
+                protected String doInBackground() throws Exception {
+                    return callAi(promptText);
+                }
+                @Override
+                protected void done() {
+                    try {
+                        String result = get();
+                        responsePane.setText(markdownToHtml(result));
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                        responsePane.setText("<html><body><p style='color:#DC2626;'>Error generating response: " + ex.getMessage() + "</p></body></html>");
+                    }
+                }
+            };
+            worker.execute();
+            
+            // Re-adjust weighty/fill for Save Note button
+            cnGbc.gridy++;
+            cnGbc.weighty = 0.0;
+            cnGbc.fill = GridBagConstraints.NONE;
+        }
+
+        cnGbc.gridy++;
+        cnGbc.fill = GridBagConstraints.NONE;
+        cnGbc.anchor = GridBagConstraints.WEST;
+        cnGbc.insets = new Insets(10, 0, 0, 0);
+        JButton saveNoteBtn = BookrUi.primaryButton("Save Note");
+        saveNoteBtn.addActionListener(e -> {
+            String noteTitle = kind + " Note: " + (book != null ? book.title : "Study Topic");
+            String timestamp = "Just now";
+            BookrData.NotificationItem notification = new BookrData.NotificationItem(
+                java.util.UUID.randomUUID().toString(),
+                noteTitle,
+                "Saved new AI generated study note.",
+                timestamp,
+                "success",
+                true
+            );
+            BookrData.getInstance().notifications.add(0, notification);
+            BookrData.getInstance().save();
+            JOptionPane.showMessageDialog(content, "AI note saved successfully to your study history & notifications!", "Note Saved", JOptionPane.INFORMATION_MESSAGE);
+        });
+        centerCard.add(saveNoteBtn, cnGbc);
+
+        // Card 3 (Right): Source References
+        JPanel refCard = BookrUi.cardPanel();
+        refCard.setLayout(new GridBagLayout());
+        GridBagConstraints rGbc = new GridBagConstraints();
+        rGbc.gridx = 0;
+        rGbc.gridy = 0;
+        rGbc.fill = GridBagConstraints.HORIZONTAL;
+        rGbc.weightx = 1.0;
+        rGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel refTitle = BookrUi.label("Source References", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        refCard.add(refTitle, rGbc);
+
+        java.util.List<String> sourceRefs = new java.util.ArrayList<>();
+        if (book != null) {
+            sourceRefs.add("Page " + book.lastOpenedPage + ": Active Reading Context");
+            if (book.outline != null && !book.outline.isEmpty()) {
+                int currentIdx = -1;
+                for (int i = 0; i < book.outline.size(); i++) {
+                    if (book.lastOpenedPage >= book.outline.get(i).pageNumber) {
+                        currentIdx = i;
+                    } else {
+                        break;
+                    }
+                }
+                if (currentIdx != -1) {
+                    var ch = book.outline.get(currentIdx);
+                    sourceRefs.add("Page " + ch.pageNumber + ": " + ch.title);
+                    if (currentIdx + 1 < book.outline.size()) {
+                        var nextCh = book.outline.get(currentIdx + 1);
+                        sourceRefs.add("Page " + nextCh.pageNumber + ": " + nextCh.title);
+                    }
+                }
+            }
+        }
+        if (sourceRefs.isEmpty()) {
+            sourceRefs.add("Page 1: Introduction");
+        }
+
+        for (String refText : sourceRefs) {
+            rGbc.gridy++;
+            rGbc.insets = new Insets(6, 0, 6, 0);
+            JPanel refRow = BookrUi.softPanel();
+            refRow.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                BorderFactory.createEmptyBorder(8, 10, 8, 10)
+            ));
+            refRow.setLayout(new BorderLayout());
+            refRow.add(BookrUi.label(refText, BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED), BorderLayout.CENTER);
+            refCard.add(refRow, rGbc);
+        }
+
+        // Assemble columns
+        gbc.gridx = 0;
+        gbc.weightx = 0.25;
+        gbc.insets = new Insets(0, 0, 0, 16);
+        grid.add(contextCard, gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 0.50;
+        gbc.insets = new Insets(0, 0, 0, 16);
+        grid.add(centerCard, gbc);
+
+        gbc.gridx = 2;
+        gbc.weightx = 0.25;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        grid.add(refCard, gbc);
+
+        content.add(grid, BorderLayout.CENTER);
+
+        return BookrUi.createShell("AI " + kind, "Library", content);
+    }
+
+    private static class VisualDetailPanel extends JPanel implements interfaceSelectedVisual {
+        private int selectedIndex = 0;
+
+        @Override
+        public void setSelectedIndex(int idx) {
+            this.selectedIndex = idx;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            int w = getWidth();
+            int h = getHeight();
+
+            // Clear background
+            g2.setColor(BookrUi.COLOR_SOFT_PANEL);
+            g2.fillRoundRect(0, 0, w - 1, h - 1, 14, 14);
+            g2.setColor(BookrUi.COLOR_BORDER);
+            g2.drawRoundRect(0, 0, w - 1, h - 1, 14, 14);
+
+            var book = BookrData.getInstance().getCurrentBook();
+            String bookTitle = book != null ? book.title : "";
+
+            if (bookTitle.contains("Mathematics")) {
+                paintMath(g2, w, h);
+            } else if (bookTitle.contains("Operating Systems")) {
+                paintOS(g2, w, h);
+            } else if (bookTitle.contains("Database")) {
+                paintDatabase(g2, w, h);
+            } else if (bookTitle.contains("Network")) {
+                paintNetwork(g2, w, h);
+            } else if (bookTitle.contains("Software Engineering")) {
+                paintSoftwareEng(g2, w, h);
+            } else if (bookTitle.contains("Structures") || bookTitle.contains("Algorithms")) {
+                paintDataStructures(g2, w, h);
+            } else {
+                paintSimulation(g2, w, h);
+            }
+
+            g2.dispose();
+        }
+
+        private void paintMath(Graphics2D g2, int w, int h) {
+            if (selectedIndex == 0) { // Venn Diagram
+                g2.setStroke(new BasicStroke(2));
+                g2.setColor(new Color(59, 130, 246, 60));
+                g2.fillOval(w / 2 - 80, h / 2 - 50, 100, 100);
+                g2.setColor(new Color(59, 130, 246));
+                g2.drawOval(w / 2 - 80, h / 2 - 50, 100, 100);
+                
+                g2.setColor(new Color(16, 185, 129, 60));
+                g2.fillOval(w / 2 - 20, h / 2 - 50, 100, 100);
+                g2.setColor(new Color(16, 185, 129));
+                g2.drawOval(w / 2 - 20, h / 2 - 50, 100, 100);
+
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(BookrUi.FONT_BODY_BOLD);
+                g2.drawString("A", w / 2 - 60, h / 2 + 10);
+                g2.drawString("B", w / 2 + 40, h / 2 + 10);
+                g2.setFont(BookrUi.FONT_SMALL);
+                g2.drawString("A ∩ B", w / 2 - 8, h / 2 + 10);
+            } else if (selectedIndex == 1) { // Relation graph
+                int[][] nodes = {{w/2 - 80, h/2 + 20}, {w/2 + 80, h/2 + 20}, {w/2, h/2 - 40}};
+                g2.setStroke(new BasicStroke(2));
+                // Draw nodes
+                for (int i = 0; i < 3; i++) {
+                    g2.setColor(new Color(239, 246, 255));
+                    g2.fillOval(nodes[i][0] - 20, nodes[i][1] - 20, 40, 40);
+                    g2.setColor(BookrUi.COLOR_PRIMARY);
+                    g2.drawOval(nodes[i][0] - 20, nodes[i][1] - 20, 40, 40);
+                    g2.setColor(BookrUi.COLOR_TEXT);
+                    g2.drawString(String.valueOf(i+1), nodes[i][0] - 5, nodes[i][1] + 5);
+                }
+                // Draw bidirectional arrows
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(nodes[0][0] + 20, nodes[0][1], nodes[1][0] - 20, nodes[1][1]);
+                g2.drawLine(nodes[0][0] + 10, nodes[0][1] - 15, nodes[2][0] - 15, nodes[2][1] + 10);
+                g2.drawLine(nodes[1][0] - 10, nodes[1][1] - 15, nodes[2][0] + 15, nodes[2][1] + 10);
+            } else if (selectedIndex == 2) { // Table
+                drawGridTable(g2, w, h, 
+                    new String[]{"Property", "Formal Definition"},
+                    new String[][]{
+                        {"Reflexive", "∀a ∈ A, (a, a) ∈ R"},
+                        {"Symmetric", "∀a,b ∈ A, aRb ⇒ bRa"},
+                        {"Transitive", "aRb ∧ bRc ⇒ aRc"},
+                        {"Equivalence", "Reflexive + Symmetric + Transitive"}
+                    }
+                );
+            } else if (selectedIndex == 3) { // Equation / Injection
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(new Font("Segoe UI", Font.BOLD, 22));
+                String eq = "P(A|B) = [P(B|A) · P(A)] / P(B)";
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(eq, (w - fm.stringWidth(eq)) / 2, h / 2 + 10);
+            } else if (selectedIndex == 4) { // Transitive Triangle
+                g2.setStroke(new BasicStroke(2));
+                int[] nA = {w/2 - 60, h/2 + 30};
+                int[] nB = {w/2 + 60, h/2 + 30};
+                int[] nC = {w/2, h/2 - 30};
+                drawNode(g2, "A", nA[0], nA[1]);
+                drawNode(g2, "B", nB[0], nB[1]);
+                drawNode(g2, "C", nC[0], nC[1]);
+                g2.setColor(BookrUi.COLOR_PRIMARY);
+                g2.drawLine(nA[0]+15, nA[1]-15, nC[0]-10, nC[1]+15);
+                g2.drawLine(nC[0]+10, nC[1]+15, nB[0]-15, nB[1]-15);
+                g2.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0, new float[]{5, 5}, 0));
+                g2.setColor(new Color(239, 68, 68));
+                g2.drawLine(nA[0]+20, nA[1], nB[0]-20, nB[1]);
+            } else if (selectedIndex == 5) { // Hasse Diagram
+                g2.setStroke(new BasicStroke(2));
+                int[] n2 = {w/2, h/2 + 50};
+                int[] n4 = {w/2 - 50, h/2};
+                int[] n6 = {w/2 + 50, h/2};
+                int[] n12 = {w/2, h/2 - 50};
+                drawNode(g2, "2", n2[0], n2[1]);
+                drawNode(g2, "4", n4[0], n4[1]);
+                drawNode(g2, "6", n6[0], n6[1]);
+                drawNode(g2, "12", n12[0], n12[1]);
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(n2[0]-10, n2[1]-15, n4[0]+10, n4[1]+15);
+                g2.drawLine(n2[0]+10, n2[1]-15, n6[0]-10, n6[1]+15);
+                g2.drawLine(n4[0]+10, n4[1]-15, n12[0]-10, n12[1]+15);
+                g2.drawLine(n6[0]-10, n6[1]-15, n12[0]+10, n12[1]+15);
+            } else if (selectedIndex == 6) { // Cartesian Product Matrix
+                drawGridTable(g2, w, h, 
+                    new String[]{"A \\ B", "b1", "b2"},
+                    new String[][]{
+                        {"a1", "(a1, b1)", "(a1, b2)"},
+                        {"a2", "(a2, b1)", "(a2, b2)"}
+                    }
+                );
+            } else { // Surjective mapping
+                paintSetMapping(g2, w, h, new String[]{"1", "2", "3"}, new String[]{"x", "y"}, new int[]{0, 1, 1});
+            }
+        }
+
+        private void paintOS(Graphics2D g2, int w, int h) {
+            if (selectedIndex == 0) { // Process States
+                int[][] nodes = {{40, h/2}, {w/2 - 50, h/2 - 40}, {w/2 + 50, h/2 - 40}, {w/2, h/2 + 40}, {w - 60, h/2}};
+                String[] states = {"New", "Ready", "Running", "Waiting", "Terminated"};
+                for (int i = 0; i < 5; i++) {
+                    g2.setColor(new Color(239, 246, 255));
+                    g2.fillRoundRect(nodes[i][0] - 35, nodes[i][1] - 20, 70, 40, 8, 8);
+                    g2.setColor(BookrUi.COLOR_PRIMARY);
+                    g2.drawRoundRect(nodes[i][0] - 35, nodes[i][1] - 20, 70, 40, 8, 8);
+                    g2.setColor(BookrUi.COLOR_TEXT);
+                    g2.setFont(BookrUi.FONT_SMALL);
+                    FontMetrics fm = g2.getFontMetrics();
+                    g2.drawString(states[i], nodes[i][0] - fm.stringWidth(states[i])/2, nodes[i][1] + 5);
+                }
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(nodes[0][0]+35, nodes[0][1], nodes[1][0]-35, nodes[1][1]);
+                g2.drawLine(nodes[1][0]+35, nodes[1][1], nodes[2][0]-35, nodes[2][1]);
+                g2.drawLine(nodes[2][0], nodes[2][1]+20, nodes[3][0], nodes[3][1]-20);
+                g2.drawLine(nodes[3][0], nodes[3][1]+20, nodes[1][0], nodes[1][1]+20);
+                g2.drawLine(nodes[2][0]+35, nodes[2][1], nodes[4][0]-35, nodes[4][1]);
+            } else if (selectedIndex == 1) { // PCB
+                g2.setColor(Color.WHITE);
+                g2.fillRect(w/2 - 90, 20, 180, 160);
+                g2.setColor(BookrUi.COLOR_BORDER);
+                g2.drawRect(w/2 - 90, 20, 180, 160);
+                String[] elements = {"Process ID (PID)", "Process State", "Program Counter", "CPU Registers", "Memory Limits", "List of Open Files"};
+                for (int i = 0; i < elements.length; i++) {
+                    g2.setColor(new Color(248, 250, 252));
+                    g2.fillRect(w/2 - 85, 25 + i*25, 170, 22);
+                    g2.setColor(BookrUi.COLOR_BORDER);
+                    g2.drawRect(w/2 - 85, 25 + i*25, 170, 22);
+                    g2.setColor(BookrUi.COLOR_TEXT);
+                    g2.setFont(BookrUi.FONT_SMALL);
+                    g2.drawString(elements[i], w/2 - 75, 40 + i*25);
+                }
+            } else if (selectedIndex == 2) { // CPU Table
+                drawGridTable(g2, w, h, 
+                    new String[]{"Algorithm", "Type", "Preemptive"},
+                    new String[][]{
+                        {"FCFS", "Non-preemptive", "No"},
+                        {"SJF", "Non-preemptive", "No"},
+                        {"Round Robin", "Preemptive", "Yes"},
+                        {"Priority", "Mixed", "Optional"}
+                    }
+                );
+            } else if (selectedIndex == 3) { // Banker
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(new Font("Segoe UI", Font.BOLD, 22));
+                String eq = "Need[i] ≤ Available";
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(eq, (w - fm.stringWidth(eq)) / 2, h / 2 + 10);
+            } else if (selectedIndex == 4) { // Multi-level Feedback Queue
+                g2.setStroke(new BasicStroke(2));
+                for (int i = 0; i < 3; i++) {
+                    g2.setColor(new Color(241, 245, 249));
+                    g2.fillRoundRect(30, 30 + i*50, 220, 35, 6, 6);
+                    g2.setColor(BookrUi.COLOR_BORDER);
+                    g2.drawRoundRect(30, 30 + i*50, 220, 35, 6, 6);
+                    g2.setColor(BookrUi.COLOR_TEXT);
+                    g2.setFont(BookrUi.FONT_SMALL);
+                    g2.drawString("Queue Q" + i + (i < 2 ? " (Quantum=" + (8*(i+1)) + ")" : " (FCFS)"), 45, 52 + i*50);
+                }
+                g2.setColor(new Color(239, 68, 68));
+                g2.drawLine(250, 48, 280, 80);
+                g2.drawLine(250, 98, 280, 130);
+            } else if (selectedIndex == 5) { // Context Switch
+                g2.setStroke(new BasicStroke(2));
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(80, 30, 80, 170);
+                g2.drawLine(w - 80, 30, w - 80, 170);
+                g2.setFont(BookrUi.FONT_SMALL);
+                g2.drawString("CPU Lifeline P0", 40, 25);
+                g2.drawString("CPU Lifeline P1", w - 140, 25);
+                
+                g2.setColor(BookrUi.COLOR_PRIMARY);
+                g2.fillRect(75, 30, 10, 40);
+                g2.fillRect(w - 85, 90, 10, 40);
+                g2.setColor(new Color(239, 68, 68));
+                g2.drawLine(80, 70, w - 80, 90);
+                g2.drawLine(w - 80, 130, 80, 150);
+                g2.drawString("Context Switch", w/2 - 40, 80);
+            } else if (selectedIndex == 6) { // Threads vs Processes
+                drawGridTable(g2, w, h, 
+                    new String[]{"Feature", "Process", "Thread"},
+                    new String[][]{
+                        {"Memory", "Independent", "Shared"},
+                        {"Creation", "Slow", "Fast"},
+                        {"Switch Cost", "High", "Low"}
+                    }
+                );
+            } else { // Deadlock
+                int[] p1 = {w/2 - 80, h/2 - 30};
+                int[] p2 = {w/2 + 80, h/2 - 30};
+                int[] r1 = {w/2 - 80, h/2 + 30};
+                int[] r2 = {w/2 + 80, h/2 + 30};
+                drawNode(g2, "P1", p1[0], p1[1]);
+                drawNode(g2, "P2", p2[0], p2[1]);
+                drawNode(g2, "R1", r1[0], r1[1]);
+                drawNode(g2, "R2", r2[0], r2[1]);
+                g2.setColor(new Color(239, 68, 68));
+                g2.drawLine(p1[0]+15, p1[1], r2[0]-15, r2[1]);
+                g2.drawLine(r2[0]-15, r2[1], p2[0], p2[1]);
+                g2.drawLine(p2[0]-15, p2[1], r1[0]+15, r1[1]);
+                g2.drawLine(r1[0]+15, r1[1], p1[0], p1[1]);
+            }
+        }
+
+        private void paintDatabase(Graphics2D g2, int w, int h) {
+            if (selectedIndex == 0) { // ER Diagram
+                g2.setStroke(new BasicStroke(2));
+                // Entities
+                g2.setColor(new Color(239, 246, 255));
+                g2.fillRect(30, h/2 - 20, 80, 40);
+                g2.fillRect(w - 110, h/2 - 20, 80, 40);
+                g2.setColor(BookrUi.COLOR_PRIMARY);
+                g2.drawRect(30, h/2 - 20, 80, 40);
+                g2.drawRect(w - 110, h/2 - 20, 80, 40);
+                
+                // Relationship
+                g2.setColor(new Color(254, 243, 199));
+                int[] rx = {w/2 - 40, w/2, w/2 + 40, w/2};
+                int[] ry = {h/2, h/2 - 20, h/2, h/2 + 20};
+                g2.fillPolygon(rx, ry, 4);
+                g2.setColor(new Color(245, 158, 11));
+                g2.drawPolygon(rx, ry, 4);
+                
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(BookrUi.FONT_SMALL);
+                g2.drawString("User", 55, h/2 + 5);
+                g2.drawString("Product", w - 95, h/2 + 5);
+                g2.drawString("Buys", w/2 - 12, h/2 + 5);
+                
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(110, h/2, w/2 - 40, h/2);
+                g2.drawLine(w/2 + 40, h/2, w - 110, h/2);
+            } else if (selectedIndex == 1) { // Schema
+                drawGridTable(g2, w, h, 
+                    new String[]{"Column", "Type", "Key"},
+                    new String[][]{
+                        {"USER_ID", "INT", "Primary Key (PK)"},
+                        {"Username", "VARCHAR(50)", ""},
+                        {"Email", "VARCHAR(100)", "Unique"},
+                        {"Role", "VARCHAR(20)", ""}
+                    }
+                );
+            } else if (selectedIndex == 2) { // Normalization
+                drawGridTable(g2, w, h, 
+                    new String[]{"Form", "Rules", "Removes"},
+                    new String[][]{
+                        {"1NF", "Atomic attributes", "Repeating groups"},
+                        {"2NF", "1NF + Full functional dep", "Partial dependencies"},
+                        {"3NF", "2NF + No transitive dep", "Transitive dependencies"},
+                        {"BCNF", "3NF + Key determinants", "Anomalies"}
+                    }
+                );
+            } else if (selectedIndex == 3) { // Relational algebra
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(new Font("Segoe UI", Font.BOLD, 22));
+                String eq = "π_name,email( σ_status='active'(Users) )";
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(eq, (w - fm.stringWidth(eq)) / 2, h / 2 + 10);
+            } else if (selectedIndex == 4) { // B+ Tree
+                g2.setStroke(new BasicStroke(2));
+                int[] root = {w/2, 40};
+                int[] left = {w/2 - 70, 110};
+                int[] right = {w/2 + 70, 110};
+                drawRectNode(g2, "15 | 30", root[0]-35, root[1]-15, 70, 30);
+                drawRectNode(g2, "5 | 10", left[0]-35, left[1]-15, 70, 30);
+                drawRectNode(g2, "20 | 25", right[0]-35, right[1]-15, 70, 30);
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(root[0]-20, root[1]+15, left[0], left[1]-15);
+                g2.drawLine(root[0]+20, root[1]+15, right[0], right[1]-15);
+            } else if (selectedIndex == 5) { // Query Plan
+                g2.setStroke(new BasicStroke(2));
+                drawRectNode(g2, "Hash Join", w/2 - 45, 30, 90, 30);
+                drawRectNode(g2, "Index Scan (User)", w/2 - 110, 100, 100, 30);
+                drawRectNode(g2, "Seq Scan (Order)", w/2 + 10, 100, 100, 30);
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(w/2, 60, w/2 - 60, 100);
+                g2.drawLine(w/2, 60, w/2 + 60, 100);
+            } else if (selectedIndex == 6) { // ACID
+                drawGridTable(g2, w, h, 
+                    new String[]{"Property", "Meaning", "Implementation"},
+                    new String[][]{
+                        {"Atomicity", "All or nothing", "Undo logs"},
+                        {"Consistency", "Valid database states", "Integrity checks"},
+                        {"Isolation", "Safe concurrent transactions", "Locking / MVCC"},
+                        {"Durability", "Permanence of updates", "Redo logs / WAL"}
+                    }
+                );
+            } else { // Concurrency Lock Graph
+                int[] t1 = {w/2 - 80, h/2 - 30};
+                int[] t2 = {w/2 + 80, h/2 - 30};
+                int[] t3 = {w/2, h/2 + 30};
+                drawNode(g2, "T1", t1[0], t1[1]);
+                drawNode(g2, "T2", t2[0], t2[1]);
+                drawNode(g2, "T3", t3[0], t3[1]);
+                g2.setColor(new Color(239, 68, 68));
+                g2.drawLine(t1[0]+15, t1[1], t2[0]-15, t2[1]);
+                g2.drawLine(t2[0]-15, t2[1], t3[0], t3[1]-15);
+            }
+        }
+
+        private void paintNetwork(Graphics2D g2, int w, int h) {
+            if (selectedIndex == 0) { // Stack
+                g2.setStroke(new BasicStroke(2));
+                String[] osi = {"Application", "Presentation", "Session", "Transport", "Network", "Data Link", "Physical"};
+                String[] tcp = {"Application", "Application", "Application", "Transport", "Internet", "Network Access", "Network Access"};
+                for (int i = 0; i < osi.length; i++) {
+                    g2.setColor(new Color(239, 246, 255));
+                    g2.fillRect(50, 20 + i*22, 110, 18);
+                    g2.fillRect(w - 160, 20 + i*22, 110, 18);
+                    g2.setColor(BookrUi.COLOR_PRIMARY);
+                    g2.drawRect(50, 20 + i*22, 110, 18);
+                    g2.drawRect(w - 160, 20 + i*22, 110, 18);
+                    g2.setColor(BookrUi.COLOR_TEXT);
+                    g2.setFont(BookrUi.FONT_SMALL);
+                    g2.drawString(osi[i], 55, 33 + i*22);
+                    g2.drawString(tcp[i], w - 155, 33 + i*22);
+                }
+            } else if (selectedIndex == 1) { // 3-way Handshake
+                g2.setStroke(new BasicStroke(2));
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(80, 30, 80, 170);
+                g2.drawLine(w - 80, 30, w - 80, 170);
+                g2.setFont(BookrUi.FONT_SMALL);
+                g2.drawString("Client", 65, 25);
+                g2.drawString("Server", w - 95, 25);
+                
+                g2.setColor(BookrUi.COLOR_PRIMARY);
+                g2.drawLine(80, 50, w - 80, 80);
+                g2.drawLine(w - 80, 90, 80, 120);
+                g2.drawLine(80, 130, w - 80, 160);
+                g2.setFont(BookrUi.FONT_SMALL);
+                g2.drawString("1. SYN (seq=x)", w/2 - 40, 60);
+                g2.drawString("2. SYN-ACK (seq=y, ack=x+1)", w/2 - 60, 100);
+                g2.drawString("3. ACK (ack=y+1)", w/2 - 30, 140);
+            } else if (selectedIndex == 2) { // Header Formats
+                drawGridTable(g2, w, h, 
+                    new String[]{"Header Field", "IPv4 Header", "IPv6 Header"},
+                    new String[][]{
+                        {"Address Size", "32 bits", "128 bits"},
+                        {"Header Length", "Variable (20-60B)", "Fixed (40B)"},
+                        {"Checksum", "Yes (Layer 3)", "No (Layer 4 only)"}
+                    }
+                );
+            } else if (selectedIndex == 3) { // Shannon Capacity
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(new Font("Segoe UI", Font.BOLD, 22));
+                String eq = "C = B · log_2( 1 + S/N )";
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(eq, (w - fm.stringWidth(eq)) / 2, h / 2 + 10);
+            } else if (selectedIndex == 4) { // Prefix Trie
+                g2.setStroke(new BasicStroke(2));
+                int[] r = {w/2, 40};
+                int[] child0 = {w/2 - 60, 100};
+                int[] child1 = {w/2 + 60, 100};
+                drawNode(g2, "Root", r[0], r[1]);
+                drawNode(g2, "192*", child0[0], child0[1]);
+                drawNode(g2, "10*", child1[0], child1[1]);
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(r[0]-10, r[1]+15, child0[0], child0[1]-15);
+                g2.drawLine(r[0]+10, r[1]+15, child1[0], child1[1]-15);
+            } else if (selectedIndex == 5) { // DNS
+                g2.setStroke(new BasicStroke(2));
+                drawRectNode(g2, "Resolver", 40, h/2 - 15, 80, 30);
+                drawRectNode(g2, "Root DNS", w/2 - 100, 40, 85, 30);
+                drawRectNode(g2, "TLD Server", w/2, 110, 85, 30);
+                drawRectNode(g2, "Authoritative", w - 130, h/2 - 15, 95, 30);
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(120, h/2 - 15, w/2 - 100, 55);
+                g2.drawLine(120, h/2, w/2, 125);
+                g2.drawLine(w/2 + 85, 125, w - 130, h/2);
+            } else if (selectedIndex == 6) { // Ports
+                drawGridTable(g2, w, h, 
+                    new String[]{"Protocol", "Port", "Usage"},
+                    new String[][]{
+                        {"HTTP / HTTPS", "80 / 443", "Web Traffic"},
+                        {"SSH / FTP", "22 / 21", "Secure Shell & Files"},
+                        {"DNS", "53", "Name Resolution"},
+                        {"SMTP / IMAP", "25 / 143", "Email Routing"}
+                    }
+                );
+            } else { // Sliding Window
+                g2.setStroke(new BasicStroke(2));
+                for (int i = 0; i < 8; i++) {
+                    g2.setColor(new Color(241, 245, 249));
+                    g2.fillRect(40 + i*40, h/2 - 15, 35, 30);
+                    g2.setColor(BookrUi.COLOR_BORDER);
+                    g2.drawRect(40 + i*40, h/2 - 15, 35, 30);
+                    g2.setColor(BookrUi.COLOR_TEXT);
+                    g2.drawString(String.valueOf(i), 52 + i*40, h/2 + 5);
+                }
+                g2.setColor(new Color(59, 130, 246));
+                g2.drawRoundRect(78, h/2 - 20, 124, 40, 8, 8);
+                g2.drawString("Window Size = 3", w/2 - 40, h/2 + 40);
+            }
+        }
+
+        private void paintSoftwareEng(Graphics2D g2, int w, int h) {
+            if (selectedIndex == 0) { // Scrum Sprint Cycle
+                g2.setStroke(new BasicStroke(3));
+                g2.setColor(new Color(59, 130, 246, 50));
+                g2.fillOval(w/2 - 60, h/2 - 60, 120, 120);
+                g2.setColor(BookrUi.COLOR_PRIMARY);
+                g2.drawOval(w/2 - 60, h/2 - 60, 120, 120);
+                
+                g2.setColor(new Color(34, 197, 94));
+                g2.fillRect(30, h/2 - 20, 50, 40);
+                g2.fillRect(w - 80, h/2 - 20, 50, 40);
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(BookrUi.FONT_SMALL);
+                g2.drawString("Backlog", 32, h/2 - 25);
+                g2.drawString("Shipped", w - 80, h/2 - 25);
+                
+                g2.drawString("Sprint Cycle (2-4 Weeks)", w/2 - 60, h/2 + 5);
+            } else if (selectedIndex == 1) { // Use Case
+                g2.setStroke(new BasicStroke(2));
+                g2.setColor(BookrUi.COLOR_TEXT);
+                // Actor
+                g2.drawOval(60, h/2 - 40, 20, 20);
+                g2.drawLine(70, h/2 - 20, 70, h/2 + 10);
+                g2.drawLine(55, h/2 - 10, 85, h/2 - 10);
+                g2.drawLine(70, h/2 + 10, 60, h/2 + 30);
+                g2.drawLine(70, h/2 + 10, 80, h/2 + 30);
+                g2.drawString("Student", 50, h/2 + 45);
+                
+                // Ovals
+                g2.setColor(new Color(239, 246, 255));
+                g2.fillOval(w/2 - 50, h/2 - 40, 100, 30);
+                g2.fillOval(w/2 - 50, h/2, 100, 30);
+                g2.setColor(BookrUi.COLOR_PRIMARY);
+                g2.drawOval(w/2 - 50, h/2 - 40, 100, 30);
+                g2.drawOval(w/2 - 50, h/2, 100, 30);
+                
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(BookrUi.FONT_SMALL);
+                g2.drawString("Read Book", w/2 - 35, h/2 - 20);
+                g2.drawString("Take Quiz", w/2 - 33, h/2 + 20);
+                
+                g2.drawLine(85, h/2 - 10, w/2 - 50, h/2 - 25);
+                g2.drawLine(85, h/2 - 10, w/2 - 50, h/2 + 15);
+            } else if (selectedIndex == 2) { // Requirements
+                drawGridTable(g2, w, h, 
+                    new String[]{"Type", "Attribute", "Example"},
+                    new String[][]{
+                        {"Functional", "Core Features", "Allows user to upload PDF textbooks"},
+                        {"Non-Functional", "Performance", "Parses outline pages in under 5 seconds"},
+                        {"Non-Functional", "Scalability", "Supports up to 2.0 GB of storage cache"},
+                        {"Non-Functional", "Security", "Encrypts stored API Key configurations"}
+                    }
+                );
+            } else if (selectedIndex == 3) { // Cyclomatic
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(new Font("Segoe UI", Font.BOLD, 22));
+                String eq = "V(G) = E - N + 2P";
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(eq, (w - fm.stringWidth(eq)) / 2, h / 2 + 10);
+            } else if (selectedIndex == 4) { // MVC Diagram
+                g2.setStroke(new BasicStroke(2));
+                drawRectNode(g2, "Controller", w/2 - 50, 30, 100, 30);
+                drawRectNode(g2, "Model", w/2 - 110, 110, 90, 30);
+                drawRectNode(g2, "View", w/2 + 20, 110, 90, 30);
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(w/2 - 30, 60, w/2 - 65, 110);
+                g2.drawLine(w/2 + 30, 60, w/2 + 65, 110);
+                g2.drawLine(w/2 - 20, 125, w/2 + 20, 125);
+            } else if (selectedIndex == 5) { // Git Branching
+                g2.setStroke(new BasicStroke(3));
+                // main branch
+                g2.setColor(BookrUi.COLOR_PRIMARY);
+                g2.drawLine(40, h/2 - 20, w - 40, h/2 - 20);
+                for (int i = 0; i < 4; i++) g2.fillOval(60 + i*80, h/2 - 25, 10, 10);
+                // feature branch
+                g2.setColor(new Color(34, 197, 94));
+                g2.drawLine(140, h/2 - 20, 220, h/2 + 20);
+                g2.drawLine(220, h/2 + 20, 300, h/2 + 20);
+                g2.drawLine(300, h/2 + 20, 380, h/2 - 20);
+                g2.fillOval(220, h/2 + 15, 10, 10);
+                g2.fillOval(300, h/2 + 15, 10, 10);
+            } else if (selectedIndex == 6) { // Testing Matrix
+                drawGridTable(g2, w, h, 
+                    new String[]{"Testing Type", "Scope", "Performed by"},
+                    new String[][]{
+                        {"Unit Test", "Individual methods/classes", "Developers"},
+                        {"Integration Test", "Combined module interaction", "Developers"},
+                        {"System Test", "Complete end-to-end flows", "QA Engineers"},
+                        {"Acceptance Test", "Business requirements fit", "End Users"}
+                    }
+                );
+            } else { // UML Class
+                g2.setStroke(new BasicStroke(2));
+                drawRectNode(g2, "Book", w/2 - 50, 30, 100, 30);
+                drawRectNode(g2, "Textbook", w/2 - 110, 110, 90, 30);
+                drawRectNode(g2, "Fiction", w/2 + 20, 110, 90, 30);
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(w/2 - 65, 110, w/2, 60);
+                g2.drawLine(w/2 + 65, 110, w/2, 60);
+            }
+        }
+
+        private void paintDataStructures(Graphics2D g2, int w, int h) {
+            if (selectedIndex == 0) { // Collision Chaining
+                int bx = 40;
+                int by = h / 2 - 25;
+                g2.setColor(new Color(219, 234, 254));
+                g2.fillRoundRect(bx, by, 80, 50, 10, 10);
+                g2.setColor(BookrUi.COLOR_PRIMARY);
+                g2.drawRoundRect(bx, by, 80, 50, 10, 10);
+                g2.setFont(BookrUi.FONT_SMALL);
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.drawString("Bucket 5", bx + 15, by + 30);
+
+                g2.setColor(new Color(122, 162, 220));
+                g2.setStroke(new BasicStroke(2));
+                g2.drawLine(bx + 80, by + 25, bx + 160, by + 25);
+                g2.drawLine(bx + 152, by + 20, bx + 160, by + 25);
+                g2.drawLine(bx + 152, by + 30, bx + 160, by + 25);
+
+                int nx1 = bx + 160;
+                g2.setColor(new Color(232, 241, 255));
+                g2.fillRoundRect(nx1, by, 80, 50, 10, 10);
+                g2.setColor(new Color(147, 180, 232));
+                g2.drawRoundRect(nx1, by, 80, 50, 10, 10);
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.drawString("Key: A", nx1 + 20, by + 30);
+
+                g2.setColor(new Color(122, 162, 220));
+                g2.drawLine(nx1 + 80, by + 25, nx1 + 140, by + 25);
+                g2.drawLine(nx1 + 132, by + 20, nx1 + 140, by + 25);
+                g2.drawLine(nx1 + 132, by + 30, nx1 + 140, by + 25);
+
+                int nx2 = nx1 + 140;
+                g2.setColor(new Color(232, 241, 255));
+                g2.fillRoundRect(nx2, by, 80, 50, 10, 10);
+                g2.setColor(new Color(147, 180, 232));
+                g2.drawRoundRect(nx2, by, 80, 50, 10, 10);
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.drawString("Key: B", nx2 + 20, by + 30);
+            } else if (selectedIndex == 1) { // Hash mapping
+                g2.setStroke(new BasicStroke(2));
+                drawNode(g2, "\"Alice\"", 40, 50);
+                drawNode(g2, "\"Bob\"", 40, 130);
+                drawRectNode(g2, "Hash Function", w/2 - 60, h/2 - 25, 120, 50);
+                drawNode(g2, "Slot 2", w - 70, 50);
+                drawNode(g2, "Slot 7", w - 70, 130);
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(80, 50, w/2 - 60, h/2 - 10);
+                g2.drawLine(80, 130, w/2 - 60, h/2 + 10);
+                g2.drawLine(w/2 + 60, h/2 - 10, w - 70, 50);
+                g2.drawLine(w/2 + 60, h/2 + 10, w - 70, 130);
+            } else if (selectedIndex == 2) { // Hashing comparison
+                drawGridTable(g2, w, h, 
+                    new String[]{"Method", "Avg Search", "Collision Resolution"},
+                    new String[][]{
+                        {"Chaining", "O(1)", "Linked list linked to bucket index"},
+                        {"Linear Probing", "O(1)", "Jump step-by-step to next slot"},
+                        {"Double Hashing", "O(1)", "Use second hash function jumps"}
+                    }
+                );
+            } else if (selectedIndex == 3) { // Load Factor
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(new Font("Segoe UI", Font.BOLD, 22));
+                String eq = "λ = N / M < 0.75";
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(eq, (w - fm.stringWidth(eq)) / 2, h / 2 + 10);
+            } else if (selectedIndex == 4) { // Linear Probing
+                g2.setStroke(new BasicStroke(2));
+                for (int i = 0; i < 6; i++) {
+                    g2.setColor(new Color(241, 245, 249));
+                    g2.fillRect(40 + i*45, h/2 - 15, 40, 30);
+                    g2.setColor(BookrUi.COLOR_BORDER);
+                    g2.drawRect(40 + i*45, h/2 - 15, 40, 30);
+                    g2.setColor(BookrUi.COLOR_TEXT);
+                    g2.drawString("Index " + i, 45 + i*45, h/2 + 5);
+                }
+                g2.setColor(new Color(239, 68, 68));
+                g2.drawString("Collision at Index 2 -> Probe to Index 3", w/2 - 90, h/2 + 40);
+            } else if (selectedIndex == 5) { // Prime mapping
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(new Font("Segoe UI", Font.BOLD, 22));
+                String eq = "Index = Key mod PrimeTableSize";
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(eq, (w - fm.stringWidth(eq)) / 2, h / 2 + 10);
+            } else if (selectedIndex == 6) { // Complexity Table
+                drawGridTable(g2, w, h, 
+                    new String[]{"Structure", "Search", "Insert", "Delete"},
+                    new String[][]{
+                        {"Hash Table", "O(1) / O(n)", "O(1) / O(n)", "O(1) / O(n)"},
+                        {"BST", "O(log n) / O(n)", "O(log n) / O(n)", "O(log n) / O(n)"},
+                        {"AVL Tree", "O(log n)", "O(log n)", "O(log n)"}
+                    }
+                );
+            } else { // Quadratic probing
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(new Font("Segoe UI", Font.BOLD, 22));
+                String eq = "h(k, i) = (h'(k) + c1·i + c2·i²) mod M";
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(eq, (w - fm.stringWidth(eq)) / 2, h / 2 + 10);
+            }
+        }
+
+        private void paintSimulation(Graphics2D g2, int w, int h) {
+            if (selectedIndex == 0) { // Topology
+                g2.setStroke(new BasicStroke(2));
+                drawRectNode(g2, "Input Data", 30, h/2 - 15, 90, 30);
+                drawRectNode(g2, "Processing Unit", w/2 - 60, h/2 - 15, 120, 30);
+                drawRectNode(g2, "Output Results", w - 120, h/2 - 15, 95, 30);
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(120, h/2, w/2 - 60, h/2);
+                g2.drawLine(w/2 + 60, h/2, w - 120, h/2);
+            } else if (selectedIndex == 1) { // Component Layout
+                g2.setStroke(new BasicStroke(2));
+                drawRectNode(g2, "Presentation Layer", w/2 - 80, 30, 160, 30);
+                drawRectNode(g2, "Business Logic Layer", w/2 - 80, 85, 160, 30);
+                drawRectNode(g2, "Data Access Layer", w/2 - 80, 140, 160, 30);
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(w/2, 60, w/2, 85);
+                g2.drawLine(w/2, 115, w/2, 140);
+            } else if (selectedIndex == 2) { // Table
+                drawGridTable(g2, w, h, 
+                    new String[]{"Metric", "Target", "Current Status"},
+                    new String[][]{
+                        {"Accuracy", "99.5%", "99.8% (Exceeded)"},
+                        {"Load Latency", "< 3.0s", "1.8s (Good)"},
+                        {"Cache Size", "< 2.0GB", "120MB (Optimal)"}
+                    }
+                );
+            } else if (selectedIndex == 3) { // Efficiency
+                g2.setColor(BookrUi.COLOR_TEXT);
+                g2.setFont(new Font("Segoe UI", Font.BOLD, 22));
+                String eq = "Efficiency = Work_out / Work_in · 100%";
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(eq, (w - fm.stringWidth(eq)) / 2, h / 2 + 10);
+            } else if (selectedIndex == 4) { // States
+                g2.setStroke(new BasicStroke(2));
+                drawNode(g2, "Idle", w/2 - 80, h/2);
+                drawNode(g2, "Active", w/2, h/2);
+                drawNode(g2, "Finished", w/2 + 80, h/2);
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(w/2 - 55, h/2, w/2 - 25, h/2);
+                g2.drawLine(w/2 + 25, h/2, w/2 + 55, h/2);
+            } else if (selectedIndex == 5) { // Architecture Layer
+                drawGridTable(g2, w, h, 
+                    new String[]{"Module", "Core Tech", "Description"},
+                    new String[][]{
+                        {"Frontend App", "Java Swing / JGoodies", "UI layout and vector plots"},
+                        {"Database Layer", "JSON Storage", "Persistent metadata database"},
+                        {"AI Pipeline", "HttpClient APIs", "Gemini / OpenAI / Claude"}
+                    }
+                );
+            } else if (selectedIndex == 6) { // Matrix
+                drawGridTable(g2, w, h, 
+                    new String[]{"Feature", "Windows", "MacOS / Linux"},
+                    new String[][]{
+                        {"PDF Rendering", "Yes", "Yes"},
+                        {"AI Ask Chat", "Yes", "Yes"},
+                        {"Quiz Generation", "Yes", "Yes"}
+                    }
+                );
+            } else { // Dependency DAG
+                int[] na = {40, h/2 - 30};
+                int[] nb = {w/2 - 40, h/2 + 30};
+                int[] nc = {w/2 + 40, h/2 - 30};
+                int[] nd = {w - 80, h/2 + 30};
+                drawNode(g2, "A", na[0], na[1]);
+                drawNode(g2, "B", nb[0], nb[1]);
+                drawNode(g2, "C", nc[0], nc[1]);
+                drawNode(g2, "D", nd[0], nd[1]);
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.drawLine(na[0]+20, na[1], nb[0], nb[1]);
+                g2.drawLine(nb[0]+20, nb[1], nc[0], nc[1]);
+                g2.drawLine(nc[0]+20, nc[1], nd[0], nd[1]);
+            }
+        }
+
+        private void drawNode(Graphics2D g2, String label, int cx, int cy) {
+            g2.setColor(new Color(239, 246, 255));
+            g2.fillOval(cx - 20, cy - 20, 40, 40);
+            g2.setColor(BookrUi.COLOR_PRIMARY);
+            g2.drawOval(cx - 20, cy - 20, 40, 40);
+            g2.setColor(BookrUi.COLOR_TEXT);
+            g2.setFont(BookrUi.FONT_SMALL);
+            FontMetrics fm = g2.getFontMetrics();
+            g2.drawString(label, cx - fm.stringWidth(label)/2, cy + 5);
+        }
+
+        private void drawRectNode(Graphics2D g2, String label, int x, int y, int rw, int rh) {
+            g2.setColor(new Color(240, 253, 244));
+            g2.fillRoundRect(x, y, rw, rh, 6, 6);
+            g2.setColor(new Color(34, 197, 94));
+            g2.drawRoundRect(x, y, rw, rh, 6, 6);
+            g2.setColor(BookrUi.COLOR_TEXT);
+            g2.setFont(BookrUi.FONT_SMALL);
+            FontMetrics fm = g2.getFontMetrics();
+            g2.drawString(label, x + (rw - fm.stringWidth(label))/2, y + rh/2 + 5);
+        }
+
+        private void drawGridTable(Graphics2D g2, int w, int h, String[] headers, String[][] rows) {
+            g2.setFont(BookrUi.FONT_SMALL);
+            FontMetrics fm = g2.getFontMetrics();
+            int startX = 20;
+            int startY = 30;
+            int rowH = 26;
+            int numCols = headers.length;
+            int colW = (w - 40) / numCols;
+
+            // Draw header row
+            g2.setColor(new Color(241, 245, 249));
+            g2.fillRect(startX, startY, w - 40, rowH);
+            g2.setColor(BookrUi.COLOR_BORDER);
+            g2.drawRect(startX, startY, w - 40, rowH);
+            g2.setColor(BookrUi.COLOR_TEXT);
+            g2.setFont(BookrUi.FONT_BODY_BOLD);
+            for (int col = 0; col < numCols; col++) {
+                g2.drawString(headers[col], startX + col*colW + 10, startY + 18);
+            }
+
+            // Draw table rows
+            g2.setFont(BookrUi.FONT_SMALL);
+            for (int r = 0; r < rows.length; r++) {
+                int y = startY + (r + 1)*rowH;
+                g2.setColor(r % 2 == 0 ? Color.WHITE : new Color(248, 250, 252));
+                g2.fillRect(startX, y, w - 40, rowH);
+                g2.setColor(BookrUi.COLOR_BORDER);
+                g2.drawRect(startX, y, w - 40, rowH);
+                g2.setColor(BookrUi.COLOR_TEXT);
+                for (int col = 0; col < numCols; col++) {
+                    String val = rows[r][col];
+                    if (fm.stringWidth(val) > colW - 15) {
+                        val = val.substring(0, Math.min(val.length(), (colW / 8))) + "...";
+                    }
+                    g2.drawString(val, startX + col*colW + 10, y + 18);
+                }
+            }
+        }
+
+        private void paintSetMapping(Graphics2D g2, int w, int h, String[] setA, String[] setB, int[] mappings) {
+            g2.setStroke(new BasicStroke(2));
+            // Set A Capsule
+            g2.setColor(new Color(239, 246, 255));
+            g2.fillRoundRect(50, 30, 60, 140, 30, 30);
+            g2.setColor(BookrUi.COLOR_PRIMARY);
+            g2.drawRoundRect(50, 30, 60, 140, 30, 30);
+            g2.drawString("Set A", 62, 25);
+
+            // Set B Capsule
+            g2.setColor(new Color(240, 253, 244));
+            g2.fillRoundRect(w - 110, 30, 60, 140, 30, 30);
+            g2.setColor(new Color(34, 197, 94));
+            g2.drawRoundRect(w - 110, 30, 60, 140, 30, 30);
+            g2.drawString("Set B", w - 100, 25);
+
+            // Elements A
+            g2.setColor(BookrUi.COLOR_TEXT);
+            int stepA = 120 / (setA.length + 1);
+            for (int i = 0; i < setA.length; i++) {
+                g2.drawString(setA[i], 75, 45 + (i+1)*stepA);
+            }
+
+            // Elements B
+            int stepB = 120 / (setB.length + 1);
+            for (int i = 0; i < setB.length; i++) {
+                g2.drawString(setB[i], w - 85, 45 + (i+1)*stepB);
+            }
+
+            // Lines mapping
+            g2.setColor(BookrUi.COLOR_MUTED);
+            for (int i = 0; i < setA.length; i++) {
+                int targetIdx = mappings[i];
+                int x1 = 90;
+                int y1 = 40 + (i+1)*stepA;
+                int x2 = w - 100;
+                int y2 = 40 + (targetIdx+1)*stepB;
+                g2.drawLine(x1, y1, x2, y2);
+                g2.drawLine(x2 - 8, y2 - 4, x2, y2);
+                g2.drawLine(x2 - 8, y2 + 4, x2, y2);
+        }
+    }
+}
+
+    private static JPanel quizSetup() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // Title/Toolbar
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+        JLabel titleLabel = BookrUi.label("Quiz Generation Setup", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton backBtn = BookrUi.secondaryButton("Back to Reader");
+        backBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11);
+            }
+        });
+        toolbar.add(backBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // Split container
+        JPanel splitPane = new JPanel(new BorderLayout(20, 0));
+        splitPane.setBackground(BookrUi.COLOR_BG);
+
+        // Left Card: Form Panel
+        JPanel formCard = BookrUi.cardPanel();
+        formCard.setLayout(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel formTitle = BookrUi.label("Quiz Parameters", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        formCard.add(formTitle, gbc);
+
+        // Scope Selector
+        gbc.gridy++;
+        gbc.insets = new Insets(5, 0, 5, 0);
+        formCard.add(BookrUi.label("Quiz Scope (Context source)", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++;
+        gbc.insets = new Insets(0, 0, 15, 0);
+        
+        var book = BookrData.getInstance().getCurrentBook();
+        String[] scopes = {"All Extracted Chapters"};
+        if (book != null && book.outline != null && !book.outline.isEmpty()) {
+            scopes = new String[book.outline.size() + 1];
+            for (int i = 0; i < book.outline.size(); i++) {
+                scopes[i] = book.outline.get(i).title;
+            }
+            scopes[book.outline.size()] = "All Extracted Chapters";
+        }
+        JComboBox<String> scopeCombo = new JComboBox<>(scopes);
+        scopeCombo.setFont(BookrUi.FONT_BODY);
+        scopeCombo.setBackground(Color.WHITE);
+        formCard.add(scopeCombo, gbc);
+
+        // Difficulty Selector
+        gbc.gridy++;
+        gbc.insets = new Insets(5, 0, 5, 0);
+        formCard.add(BookrUi.label("Difficulty Level", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++;
+        gbc.insets = new Insets(0, 0, 15, 0);
+        JComboBox<String> diffCombo = new JComboBox<>(new String[]{"Medium (Recommended)", "Easy", "Hard", "Expert"});
+        diffCombo.setFont(BookrUi.FONT_BODY);
+        diffCombo.setBackground(Color.WHITE);
+        formCard.add(diffCombo, gbc);
+
+        // Question Count Selector
+        gbc.gridy++;
+        gbc.insets = new Insets(5, 0, 5, 0);
+        formCard.add(BookrUi.label("Number of Questions", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++;
+        gbc.insets = new Insets(0, 0, 15, 0);
+        JComboBox<String> countCombo = new JComboBox<>(new String[]{"5 Questions", "10 Questions", "15 Questions", "20 Questions"});
+        countCombo.setFont(BookrUi.FONT_BODY);
+        countCombo.setBackground(Color.WHITE);
+        countCombo.setSelectedIndex(0); // 5 questions default for speed
+        formCard.add(countCombo, gbc);
+
+        // Time Limit Selector
+        gbc.gridy++;
+        gbc.insets = new Insets(5, 0, 5, 0);
+        formCard.add(BookrUi.label("Time Limit", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++;
+        gbc.insets = new Insets(0, 0, 15, 0);
+        JComboBox<String> timeCombo = new JComboBox<>(new String[]{"15 Minutes", "No Time Limit", "10 Minutes", "30 Minutes"});
+        timeCombo.setFont(BookrUi.FONT_BODY);
+        timeCombo.setBackground(Color.WHITE);
+        formCard.add(timeCombo, gbc);
+
+        // Question Options Checkboxes
+        gbc.gridy++;
+        gbc.insets = new Insets(5, 0, 5, 0);
+        formCard.add(BookrUi.label("Question Types", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++;
+        gbc.insets = new Insets(0, 0, 20, 0);
+        JPanel optionsPanel = new JPanel();
+        optionsPanel.setLayout(new BoxLayout(optionsPanel, BoxLayout.Y_AXIS));
+        optionsPanel.setBackground(Color.WHITE);
+
+        JCheckBox mcqCheck = new JCheckBox("Include multiple-choice questions");
+        mcqCheck.setFont(BookrUi.FONT_BODY);
+        mcqCheck.setForeground(BookrUi.COLOR_TEXT);
+        mcqCheck.setBackground(Color.WHITE);
+        mcqCheck.setSelected(true);
+        optionsPanel.add(mcqCheck);
+        optionsPanel.add(Box.createVerticalStrut(6));
+
+        JCheckBox tfCheck = new JCheckBox("Include true/false questions");
+        tfCheck.setFont(BookrUi.FONT_BODY);
+        tfCheck.setForeground(BookrUi.COLOR_TEXT);
+        tfCheck.setBackground(Color.WHITE);
+        tfCheck.setSelected(true);
+        optionsPanel.add(tfCheck);
+        optionsPanel.add(Box.createVerticalStrut(6));
+
+        JCheckBox saCheck = new JCheckBox("Include short-answer questions");
+        saCheck.setFont(BookrUi.FONT_BODY);
+        saCheck.setForeground(BookrUi.COLOR_TEXT);
+        saCheck.setBackground(Color.WHITE);
+        optionsPanel.add(saCheck);
+
+        formCard.add(optionsPanel, gbc);
+
+        // Action Buttons
+        gbc.gridy++;
+        gbc.insets = new Insets(10, 0, 0, 0);
+        JPanel actionsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        actionsRow.setBackground(Color.WHITE);
+
+        JButton generateBtn = BookrUi.primaryButton("Generate Quiz");
+        JButton cancelBtn = BookrUi.secondaryButton("Cancel");
+        cancelBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11); // Switch to Reader
+            }
+        });
+
+        generateBtn.addActionListener(e -> {
+            generateBtn.setEnabled(false);
+            cancelBtn.setEnabled(false);
+            generateBtn.setText("Generating Quiz...");
+            
+            var b = BookrData.getInstance().getCurrentBook();
+            String bTitle = b != null ? b.title : "No textbook";
+            String activeScope = (String) scopeCombo.getSelectedItem();
+            String difficulty = (String) diffCombo.getSelectedItem();
+            
+            int numQs = 5;
+            String countStr = (String) countCombo.getSelectedItem();
+            if (countStr.contains("10")) numQs = 10;
+            else if (countStr.contains("15")) numQs = 15;
+            else if (countStr.contains("20")) numQs = 20;
+            
+            int timeLimit = 900;
+            String timeStr = (String) timeCombo.getSelectedItem();
+            if (timeStr.contains("10")) timeLimit = 600;
+            else if (timeStr.contains("30")) timeLimit = 1800;
+            else if (timeStr.contains("No Limit") || timeStr.contains("No Time")) timeLimit = 99999;
+            
+            final int finalNumQs = numQs;
+            final int finalTimeLimit = timeLimit;
+            
+            SwingWorker<java.util.List<QuizQuestion>, Void> worker = new SwingWorker<>() {
+                @Override
+                protected java.util.List<QuizQuestion> doInBackground() throws Exception {
+                    if (!isCloudAiConfigured()) {
+                        Thread.sleep(1200); // Latency feel
+                        return getMockQuiz(bTitle, activeScope, finalNumQs);
+                    }
+                    
+                    String prompt = buildQuizPrompt(bTitle, activeScope, difficulty, finalNumQs);
+                    String response = callAi(prompt);
+                    
+                    try {
+                        String sanitized = response.trim();
+                        if (sanitized.contains("```")) {
+                            int start = sanitized.indexOf('[');
+                            int end = sanitized.lastIndexOf(']');
+                            if (start != -1 && end != -1 && end > start) {
+                                sanitized = sanitized.substring(start, end + 1);
+                            }
+                        }
+                        
+                        QuizQuestion[] array = new com.google.gson.Gson().fromJson(sanitized, QuizQuestion[].class);
+                        if (array != null && array.length > 0) {
+                            return java.util.Arrays.asList(array);
+                        }
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                    }
+                    
+                    return getMockQuiz(bTitle, activeScope, finalNumQs);
+                }
+                
+                @Override
+                protected void done() {
+                    generateBtn.setEnabled(true);
+                    cancelBtn.setEnabled(true);
+                    generateBtn.setText("Generate Quiz");
+                    
+                    try {
+                        currentQuizQuestions = get();
+                        int n = currentQuizQuestions.size();
+                        userAnswers = new int[n];
+                        java.util.Arrays.fill(userAnswers, -1);
+                        questionFlagged = new boolean[n];
+                        timeLeftLimitSeconds = finalTimeLimit;
+                        timeSpentSeconds = 0;
+                        
+                        if (BookrPrototypeApp.getInstance() != null) {
+                            BookrPrototypeApp.getInstance().selectScreen(20);
+                        }
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                        JOptionPane.showMessageDialog(content, "Failed to generate quiz: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            worker.execute();
+        });
+
+        actionsRow.add(generateBtn);
+        actionsRow.add(Box.createHorizontalStrut(12));
+        actionsRow.add(cancelBtn);
+        formCard.add(actionsRow, gbc);
+
+        splitPane.add(formCard, BorderLayout.CENTER);
+
+        // Right Card: AI Context / Info Panel
+        JPanel infoCard = BookrUi.cardPanel();
+        infoCard.setLayout(new GridBagLayout());
+        infoCard.setPreferredSize(new Dimension(360, 560));
+        GridBagConstraints iGbc = new GridBagConstraints();
+        iGbc.gridx = 0;
+        iGbc.gridy = 0;
+        iGbc.fill = GridBagConstraints.HORIZONTAL;
+        iGbc.weightx = 1.0;
+        iGbc.insets = new Insets(0, 0, 15, 0);
+
+        JLabel infoTitle = BookrUi.label("What is AI Quiz Generation?", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        infoCard.add(infoTitle, iGbc);
+
+        String[] infoItems = {
+            "Grounded in your textbook text context",
+            "Targets vocabulary, logic, and concepts",
+            "Creates tailored feedback & explanations",
+            "Track performance to identify weak areas"
+        };
+        for (String item : infoItems) {
+            iGbc.gridy++;
+            iGbc.insets = new Insets(8, 0, 8, 0);
+            JPanel featureItem = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+            featureItem.setBackground(Color.WHITE);
+            JLabel checkIcon = BookrUi.label("✓", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_PRIMARY);
+            JLabel textLabel = BookrUi.label("<html>" + item + "</html>", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+            featureItem.add(checkIcon);
+            featureItem.add(textLabel);
+            infoCard.add(featureItem, iGbc);
+        }
+
+        iGbc.gridy++;
+        iGbc.insets = new Insets(20, 0, 0, 0);
+        JPanel statsPanel = BookrUi.softPanel();
+        statsPanel.setLayout(new BorderLayout(0, 8));
+        JLabel statsTitle = BookrUi.label("Previous Quiz Performance", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        
+        String prevStatsHtml = "<html>No quiz attempts recorded for this book yet.<br>Attempting a quiz will show stats here.</html>";
+        if (BookrData.getInstance().quizRecords != null && !BookrData.getInstance().quizRecords.isEmpty()) {
+            double avgScore = 0;
+            int totalAtts = 0;
+            for (var rec : BookrData.getInstance().quizRecords) {
+                if (book != null && rec.bookTitle.equals(book.title)) {
+                    avgScore += rec.accuracy;
+                    totalAtts++;
+                }
+            }
+            if (totalAtts > 0) {
+                prevStatsHtml = "<html>Total Attempts: <b>" + totalAtts + "</b><br>Average Accuracy: <b>" + (int)((avgScore/totalAtts)*100) + "%</b></html>";
+            }
+        }
+        JLabel statsText = BookrUi.label(prevStatsHtml, BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+        statsPanel.add(statsTitle, BorderLayout.NORTH);
+        statsPanel.add(statsText, BorderLayout.CENTER);
+        infoCard.add(statsPanel, iGbc);
+
+        splitPane.add(infoCard, BorderLayout.EAST);
+        content.add(splitPane, BorderLayout.CENTER);
+
+        return BookrUi.createShell("Quiz Generation Setup", "Library", content);
+    }
+
+    private static JPanel quizTaking() {
+        return new QuizTakingPanel();
+    }
+
+    private static JPanel quizResults() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // Title/Toolbar
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+        JLabel titleLabel = BookrUi.label("Quiz Results & Grading", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton backBtn = BookrUi.secondaryButton("Back to Reader");
+        backBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11);
+            }
+        });
+        toolbar.add(backBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // Main panel
+        JPanel mainPanel = new JPanel(new GridBagLayout());
+        mainPanel.setBackground(BookrUi.COLOR_BG);
+        GridBagConstraints mGbc = new GridBagConstraints();
+        mGbc.gridx = 0;
+        mGbc.gridy = 0;
+        mGbc.fill = GridBagConstraints.BOTH;
+        mGbc.weightx = 1.0;
+        mGbc.weighty = 0.20;
+        mGbc.insets = new Insets(0, 0, 16, 0);
+
+        // Stats labels
+        JLabel valScore = BookrUi.label("0 / 0 (0%)", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_PRIMARY);
+        JLabel valTime = BookrUi.label("00:00", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        JLabel valAcc = BookrUi.label("0% Correct", BookrUi.FONT_SCREEN_TITLE, new Color(22, 163, 74));
+        JLabel valGrade = BookrUi.label("PASSED", BookrUi.FONT_SCREEN_TITLE, new Color(22, 163, 74));
+
+        JPanel statsRow = new JPanel(new GridLayout(1, 4, 16, 0));
+        statsRow.setBackground(BookrUi.COLOR_BG);
+
+        JPanel cardScore = BookrUi.cardPanel();
+        cardScore.setLayout(new BorderLayout(0, 5));
+        cardScore.add(BookrUi.label("Your Score", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED), BorderLayout.NORTH);
+        cardScore.add(valScore, BorderLayout.CENTER);
+        statsRow.add(cardScore);
+
+        JPanel cardTime = BookrUi.cardPanel();
+        cardTime.setLayout(new BorderLayout(0, 5));
+        cardTime.add(BookrUi.label("Time Spent", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED), BorderLayout.NORTH);
+        cardTime.add(valTime, BorderLayout.CENTER);
+        statsRow.add(cardTime);
+
+        JPanel cardAcc = BookrUi.cardPanel();
+        cardAcc.setLayout(new BorderLayout(0, 5));
+        cardAcc.add(BookrUi.label("Accuracy", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED), BorderLayout.NORTH);
+        cardAcc.add(valAcc, BorderLayout.CENTER);
+        statsRow.add(cardAcc);
+
+        JPanel cardGrade = BookrUi.cardPanel();
+        cardGrade.setLayout(new BorderLayout(0, 5));
+        cardGrade.add(BookrUi.label("AI Evaluation", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED), BorderLayout.NORTH);
+        cardGrade.add(valGrade, BorderLayout.CENTER);
+        statsRow.add(cardGrade);
+
+        mainPanel.add(statsRow, mGbc);
+
+        mGbc.gridy++;
+        mGbc.weighty = 0.80;
+        mGbc.insets = new Insets(0, 0, 0, 0);
+
+        JPanel lowerPanel = new JPanel(new GridBagLayout());
+        lowerPanel.setBackground(BookrUi.COLOR_BG);
+        GridBagConstraints lGbc = new GridBagConstraints();
+        lGbc.gridy = 0;
+        lGbc.fill = GridBagConstraints.BOTH;
+        lGbc.weighty = 1.0;
+
+        JPanel reviewCard = BookrUi.cardPanel();
+        reviewCard.setLayout(new BorderLayout(0, 12));
+        JLabel reviewTitle = BookrUi.label("Question-by-Question Review", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        reviewCard.add(reviewTitle, BorderLayout.NORTH);
+
+        JPanel questionsListPanel = new JPanel();
+        questionsListPanel.setLayout(new BoxLayout(questionsListPanel, BoxLayout.Y_AXIS));
+        questionsListPanel.setBackground(Color.WHITE);
+
+        JScrollPane listScroll = new JScrollPane(questionsListPanel);
+        listScroll.setBorder(null);
+        reviewCard.add(listScroll, BorderLayout.CENTER);
+
+        lGbc.gridx = 0;
+        lGbc.weightx = 0.70;
+        lGbc.insets = new Insets(0, 0, 0, 16);
+        lowerPanel.add(reviewCard, lGbc);
+
+        JPanel actionCard = BookrUi.cardPanel();
+        actionCard.setLayout(new GridBagLayout());
+        actionCard.setPreferredSize(new Dimension(320, 560));
+        GridBagConstraints aG = new GridBagConstraints();
+        aG.gridx = 0;
+        aG.gridy = 0;
+        aG.fill = GridBagConstraints.HORIZONTAL;
+        aG.weightx = 1.0;
+        aG.insets = new Insets(0, 0, 15, 0);
+
+        JLabel actionTitle = BookrUi.label("Recommended Next Steps", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        actionCard.add(actionTitle, aG);
+
+        String[] actions = {"Review Textbook", "Retake Practice Quiz", "Ask AI about Errors", "Go to Dashboard"};
+        int[] actionTargets = {11, 19, 17, 6};
+
+        for (int i = 0; i < actions.length; i++) {
+            aG.gridy++;
+            aG.insets = new Insets(6, 0, 6, 0);
+            JButton btn = (i == 0) ? BookrUi.primaryButton(actions[i]) : BookrUi.secondaryButton(actions[i]);
+            int targetScreen = actionTargets[i];
+            btn.addActionListener(e -> {
+                if (BookrPrototypeApp.getInstance() != null) {
+                    BookrPrototypeApp.getInstance().selectScreen(targetScreen);
+                }
+            });
+            actionCard.add(btn, aG);
+        }
+
+        aG.gridy++;
+        aG.insets = new Insets(20, 0, 0, 0);
+        JPanel tipPanel = BookrUi.softPanel();
+        tipPanel.setLayout(new BorderLayout(0, 8));
+        JLabel tipTitle = BookrUi.label("Study Tip", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        JLabel tipText = BookrUi.label("<html>Review incorrect items to reinforce concepts. Use the AI Explain tool in the reader on pages containing those terms.</html>", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+        tipPanel.add(tipTitle, BorderLayout.NORTH);
+        tipPanel.add(tipText, BorderLayout.CENTER);
+        actionCard.add(tipPanel, aG);
+
+        lGbc.gridx = 1;
+        lGbc.weightx = 0.30;
+        lGbc.insets = new Insets(0, 0, 0, 0);
+        lowerPanel.add(actionCard, lGbc);
+
+        mainPanel.add(lowerPanel, mGbc);
+        content.add(mainPanel, BorderLayout.CENTER);
+
+        // Ancestor listener to compute results on display
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                if (currentQuizQuestions == null || currentQuizQuestions.isEmpty()) {
+                    return;
+                }
+                int totalQuestions = currentQuizQuestions.size();
+                int correctAnswers = 0;
+                for (int i = 0; i < totalQuestions; i++) {
+                    if (userAnswers[i] == currentQuizQuestions.get(i).correctAnswerIndex) {
+                        correctAnswers++;
+                    }
+                }
+                double accuracy = (double) correctAnswers / totalQuestions;
+                int percent = (int) (accuracy * 100);
+                String timeSpentStr = String.format("%02d:%02d", timeSpentSeconds / 60, timeSpentSeconds % 60);
+                String eval = (accuracy >= 0.8) ? "PASSED (Strong)" : (accuracy >= 0.5 ? "PASSED (Satisfactory)" : "FAILED (Review)");
+                
+                valScore.setText(correctAnswers + " / " + totalQuestions + " (" + percent + "%)");
+                valTime.setText(timeSpentStr);
+                valAcc.setText(percent + "% Correct");
+                valGrade.setText(eval);
+                valGrade.setForeground(accuracy >= 0.5 ? new Color(22, 163, 74) : BookrUi.COLOR_DANGER);
+                
+                // Save to database
+                var activeBook = BookrData.getInstance().getCurrentBook();
+                String bookTitle = activeBook != null ? activeBook.title : "Study Textbook";
+                BookrData.QuizRecord record = new BookrData.QuizRecord(
+                    bookTitle,
+                    correctAnswers,
+                    totalQuestions,
+                    timeSpentStr,
+                    accuracy,
+                    eval,
+                    "Just now"
+                );
+                BookrData.getInstance().quizRecords.add(0, record);
+                
+                // Add success notification
+                BookrData.NotificationItem notification = new BookrData.NotificationItem(
+                    java.util.UUID.randomUUID().toString(),
+                    "Quiz completed",
+                    "Score: " + correctAnswers + "/" + totalQuestions + " for " + bookTitle + ".",
+                    "Just now",
+                    "info",
+                    true
+                );
+                BookrData.getInstance().notifications.add(0, notification);
+                BookrData.getInstance().save();
+
+                // Re-build reviewed questions list
+                questionsListPanel.removeAll();
+                for (int i = 0; i < totalQuestions; i++) {
+                    QuizQuestion q = currentQuizQuestions.get(i);
+                    int userAns = userAnswers[i];
+                    int correctAns = q.correctAnswerIndex;
+                    boolean isCorrect = (userAns == correctAns);
+                    
+                    JPanel row = BookrUi.softPanel();
+                    row.setLayout(new GridBagLayout());
+                    row.setBorder(BorderFactory.createCompoundBorder(
+                        new LineBorder(isCorrect ? new Color(187, 247, 208) : new Color(254, 202, 202), 1, true),
+                        BorderFactory.createEmptyBorder(12, 16, 12, 16)
+                    ));
+                    row.setBackground(isCorrect ? new Color(240, 253, 244) : new Color(254, 242, 242));
+
+                    GridBagConstraints rG = new GridBagConstraints();
+                    rG.gridx = 0;
+                    rG.gridy = 0;
+                    rG.anchor = GridBagConstraints.WEST;
+                    rG.fill = GridBagConstraints.HORIZONTAL;
+                    rG.weightx = 1.0;
+                    rG.insets = new Insets(0, 0, 6, 0);
+
+                    JLabel badge = BookrUi.label(isCorrect ? "✓ Correct" : "✗ Incorrect", BookrUi.FONT_BODY_BOLD, isCorrect ? new Color(22, 163, 74) : BookrUi.COLOR_DANGER);
+                    row.add(badge, rG);
+
+                    rG.gridy++;
+                    JLabel question = BookrUi.label("<html><b>Question " + (i + 1) + ":</b> " + q.questionText + "</html>", BookrUi.FONT_BODY, BookrUi.COLOR_TEXT);
+                    row.add(question, rG);
+
+                    rG.gridy++;
+                    String userAnsText = (userAns >= 0 && userAns < 4) ? q.choices[userAns] : "Unanswered";
+                    String correctAnsText = q.choices[correctAns];
+                    JLabel answersLabel = BookrUi.label("<html>Your Answer: <font color='" + (isCorrect ? "green" : "red") + "'>" + userAnsText + "</font>" 
+                                                  + (!isCorrect ? " | Correct Answer: <b>" + correctAnsText + "</b>" : "") + "</html>", BookrUi.FONT_BODY, BookrUi.COLOR_TEXT);
+                    row.add(answersLabel, rG);
+
+                    rG.gridy++;
+                    rG.insets = new Insets(6, 0, 0, 0);
+                    JLabel exp = BookrUi.label("<html><i>Explanation:</i> " + q.explanation + "</html>", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+                    row.add(exp, rG);
+
+                    questionsListPanel.add(row);
+                    questionsListPanel.add(Box.createVerticalStrut(12));
+                }
+                questionsListPanel.revalidate();
+                questionsListPanel.repaint();
+            }
+
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {}
+
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        return BookrUi.createShell("Quiz Results", "Library", content);
+    }
+
+    private static class QuizTakingPanel extends JPanel {
+        private int currentQuestionIndex = 0;
+        
+        private final JLabel timerLabel;
+        private final JLabel questionNumLabel;
+        private final JLabel questionTextLabel;
+        private final JRadioButton[] radioButtons = new JRadioButton[4];
+        private final ButtonGroup buttonGroup = new ButtonGroup();
+        private final JCheckBox flagCheckbox;
+        private final JPanel navButtonsGrid;
+        private final JLabel refTextLabel;
+        private javax.swing.Timer timer;
+        private int timeLeftSeconds = 900;
+
+        public QuizTakingPanel() {
+            setLayout(new BorderLayout(24, 24));
+            setBackground(BookrUi.COLOR_BG);
+            setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+            // North Title Bar
+            JPanel toolbar = new JPanel(new BorderLayout());
+            toolbar.setBackground(BookrUi.COLOR_BG);
+            JLabel titleLabel = BookrUi.label("Quiz Taking", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+            toolbar.add(titleLabel, BorderLayout.WEST);
+
+            JButton quitBtn = BookrUi.secondaryButton("Quit Quiz");
+            quitBtn.addActionListener(e -> {
+                int opt = JOptionPane.showConfirmDialog(this, "Are you sure you want to quit? Your progress will be lost.", "Quit Quiz", JOptionPane.YES_NO_OPTION);
+                if (opt == JOptionPane.YES_OPTION) {
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        BookrPrototypeApp.getInstance().selectScreen(19); // Back to Setup
+                    }
+                }
+            });
+            toolbar.add(quitBtn, BorderLayout.EAST);
+            add(toolbar, BorderLayout.NORTH);
+
+            // Split columns
+            JPanel grid = new JPanel(new GridBagLayout());
+            grid.setBackground(BookrUi.COLOR_BG);
+            GridBagConstraints gbc = new GridBagConstraints();
+            gbc.gridy = 0;
+            gbc.fill = GridBagConstraints.BOTH;
+            gbc.weighty = 1.0;
+
+            // 1. Left Card: Question Navigator
+            JPanel navCard = BookrUi.cardPanel();
+            navCard.setLayout(new BorderLayout(0, 15));
+            navCard.setPreferredSize(new Dimension(240, 560));
+            JLabel navTitle = BookrUi.label("Question Navigator", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+            navCard.add(navTitle, BorderLayout.NORTH);
+
+            navButtonsGrid = new JPanel(new GridLayout(0, 3, 10, 10));
+            navButtonsGrid.setBackground(Color.WHITE);
+            navCard.add(navButtonsGrid, BorderLayout.CENTER);
+
+            JButton submitBtn = BookrUi.dangerButton("Submit Quiz");
+            submitBtn.addActionListener(e -> {
+                int opt = JOptionPane.showConfirmDialog(this, "Are you sure you want to submit your quiz for grading?", "Submit Quiz", JOptionPane.YES_NO_OPTION);
+                if (opt == JOptionPane.YES_OPTION) {
+                    timer.stop();
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        BookrPrototypeApp.getInstance().selectScreen(21); // Go to results
+                    }
+                }
+            });
+            navCard.add(submitBtn, BorderLayout.SOUTH);
+
+            // 2. Center Card: Question Panel
+            JPanel questionCard = BookrUi.cardPanel();
+            questionCard.setLayout(new GridBagLayout());
+            GridBagConstraints qGbc = new GridBagConstraints();
+            qGbc.gridx = 0;
+            qGbc.gridy = 0;
+            qGbc.fill = GridBagConstraints.HORIZONTAL;
+            qGbc.weightx = 1.0;
+            qGbc.insets = new Insets(0, 0, 15, 0);
+
+            questionNumLabel = BookrUi.label("Question 1 of 5", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+            questionCard.add(questionNumLabel, qGbc);
+
+            qGbc.gridy++;
+            qGbc.insets = new Insets(5, 0, 20, 0);
+            questionTextLabel = BookrUi.label("Question text here...", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+            questionCard.add(questionTextLabel, qGbc);
+
+            // Choice Radio Buttons
+            JPanel choicesPanel = new JPanel();
+            choicesPanel.setLayout(new BoxLayout(choicesPanel, BoxLayout.Y_AXIS));
+            choicesPanel.setBackground(Color.WHITE);
+            for (int i = 0; i < 4; i++) {
+                radioButtons[i] = new JRadioButton();
+                radioButtons[i].setFont(BookrUi.FONT_BODY);
+                radioButtons[i].setForeground(BookrUi.COLOR_TEXT);
+                radioButtons[i].setBackground(Color.WHITE);
+                buttonGroup.add(radioButtons[i]);
+                choicesPanel.add(radioButtons[i]);
+                choicesPanel.add(Box.createVerticalStrut(10));
+                
+                final int choiceIndex = i;
+                radioButtons[i].addActionListener(e -> {
+                    userAnswers[currentQuestionIndex] = choiceIndex;
+                    updateNavigator();
+                });
+            }
+            qGbc.gridy++;
+            qGbc.insets = new Insets(0, 0, 20, 0);
+            questionCard.add(choicesPanel, qGbc);
+
+            // Bottom Action buttons
+            qGbc.gridy++;
+            qGbc.insets = new Insets(10, 0, 0, 0);
+            JPanel bottomActions = new JPanel(new BorderLayout());
+            bottomActions.setBackground(Color.WHITE);
+
+            flagCheckbox = new JCheckBox("Flag this question");
+            flagCheckbox.setFont(BookrUi.FONT_BODY);
+            flagCheckbox.setForeground(new Color(194, 120, 3));
+            flagCheckbox.setBackground(Color.WHITE);
+            flagCheckbox.addActionListener(e -> {
+                questionFlagged[currentQuestionIndex] = flagCheckbox.isSelected();
+                updateNavigator();
+            });
+            bottomActions.add(flagCheckbox, BorderLayout.WEST);
+
+            JPanel prevNextPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+            prevNextPanel.setBackground(Color.WHITE);
+            JButton prevBtn = BookrUi.secondaryButton("Previous");
+            prevBtn.addActionListener(e -> {
+                if (currentQuestionIndex > 0) {
+                    currentQuestionIndex--;
+                    loadQuestion();
+                }
+            });
+            JButton nextBtn = BookrUi.primaryButton("Save & Next");
+            nextBtn.addActionListener(e -> {
+                int totalQuestions = currentQuizQuestions.size();
+                if (currentQuestionIndex < totalQuestions - 1) {
+                    currentQuestionIndex++;
+                    loadQuestion();
+                } else {
+                    JOptionPane.showMessageDialog(this, "You have reached the last question. Review your answers in the navigator or click Submit Quiz.", "End of Quiz", JOptionPane.INFORMATION_MESSAGE);
+                }
+            });
+            prevNextPanel.add(prevBtn);
+            prevNextPanel.add(nextBtn);
+            bottomActions.add(prevNextPanel, BorderLayout.EAST);
+            questionCard.add(bottomActions, qGbc);
+
+            // 3. Right Card: Context / Timer Panel
+            JPanel rightCard = BookrUi.cardPanel();
+            rightCard.setLayout(new GridBagLayout());
+            rightCard.setPreferredSize(new Dimension(320, 560));
+            GridBagConstraints rGbc = new GridBagConstraints();
+            rGbc.gridx = 0;
+            rGbc.gridy = 0;
+            rGbc.fill = GridBagConstraints.HORIZONTAL;
+            rGbc.weightx = 1.0;
+            rGbc.insets = new Insets(0, 0, 15, 0);
+
+            JLabel timerTitle = BookrUi.label("Time Remaining", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+            rightCard.add(timerTitle, rGbc);
+
+            rGbc.gridy++;
+            rGbc.insets = new Insets(0, 0, 20, 0);
+            timerLabel = BookrUi.label("15:00", new Font("Segoe UI", Font.BOLD, 36), BookrUi.COLOR_PRIMARY);
+            rightCard.add(timerLabel, rGbc);
+
+            // Divider
+            rGbc.gridy++;
+            rGbc.insets = new Insets(10, 0, 15, 0);
+            rightCard.add(new JSeparator(SwingConstants.HORIZONTAL), rGbc);
+
+            rGbc.gridy++;
+            rGbc.insets = new Insets(5, 0, 8, 0);
+            rightCard.add(BookrUi.label("Textbook Reference Context", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), rGbc);
+
+            rGbc.gridy++;
+            rGbc.insets = new Insets(0, 0, 15, 0);
+            refTextLabel = BookrUi.label("Loading textbook context...", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+            rightCard.add(refTextLabel, rGbc);
+
+            rGbc.gridy++;
+            rGbc.insets = new Insets(10, 0, 0, 0);
+            JLabel viewReaderLink = new JLabel("View Reference in Reader");
+            viewReaderLink.setFont(BookrUi.FONT_BODY_BOLD);
+            viewReaderLink.setForeground(BookrUi.COLOR_PRIMARY);
+            viewReaderLink.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            viewReaderLink.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent e) {
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        BookrPrototypeApp.getInstance().selectScreen(11);
+                    }
+                }
+            });
+            rightCard.add(viewReaderLink, rGbc);
+
+            // Assemble columns
+            gbc.gridx = 0;
+            gbc.weightx = 0.20;
+            gbc.insets = new Insets(0, 0, 0, 16);
+            grid.add(navCard, gbc);
+
+            gbc.gridx = 1;
+            gbc.weightx = 0.55;
+            gbc.insets = new Insets(0, 0, 0, 16);
+            grid.add(questionCard, gbc);
+
+            gbc.gridx = 2;
+            gbc.weightx = 0.25;
+            gbc.insets = new Insets(0, 0, 0, 0);
+            grid.add(rightCard, gbc);
+
+            add(grid, BorderLayout.CENTER);
+
+            // Timer logic
+            timer = new javax.swing.Timer(1000, e -> {
+                timeSpentSeconds++;
+                if (timeLeftLimitSeconds < 9999) {
+                    if (timeLeftSeconds > 0) {
+                        timeLeftSeconds--;
+                        int mins = timeLeftSeconds / 60;
+                        int secs = timeLeftSeconds % 60;
+                        timerLabel.setText(String.format("%02d:%02d", mins, secs));
+                        if (timeLeftSeconds <= 60) {
+                            timerLabel.setForeground(BookrUi.COLOR_DANGER);
+                        }
+                    } else {
+                        timer.stop();
+                        JOptionPane.showMessageDialog(this, "Time is up! Submitting your quiz for grading.", "Time Expired", JOptionPane.WARNING_MESSAGE);
+                        if (BookrPrototypeApp.getInstance() != null) {
+                            BookrPrototypeApp.getInstance().selectScreen(21);
+                        }
+                    }
+                } else {
+                    timerLabel.setText("--:--");
+                }
+            });
+
+            // Reset quiz state when panel is displayed
+            addAncestorListener(new AncestorListener() {
+                @Override
+                public void ancestorAdded(AncestorEvent event) {
+                    timeLeftSeconds = timeLeftLimitSeconds;
+                    if (timeLeftLimitSeconds < 9999) {
+                        int mins = timeLeftSeconds / 60;
+                        int secs = timeLeftSeconds % 60;
+                        timerLabel.setText(String.format("%02d:%02d", mins, secs));
+                        timerLabel.setForeground(BookrUi.COLOR_PRIMARY);
+                    } else {
+                        timerLabel.setText("--:--");
+                        timerLabel.setForeground(BookrUi.COLOR_PRIMARY);
+                    }
+                    currentQuestionIndex = 0;
+                    loadQuestion();
+                    updateNavigator();
+                    timer.start();
+                }
+
+                @Override
+                public void ancestorRemoved(AncestorEvent event) {
+                    timer.stop();
+                }
+
+                @Override
+                public void ancestorMoved(AncestorEvent event) {
+                }
+            });
+        }
+
+        private void loadQuestion() {
+            if (currentQuizQuestions == null || currentQuizQuestions.isEmpty()) {
+                return;
+            }
+            int totalQuestions = currentQuizQuestions.size();
+            QuizQuestion q = currentQuizQuestions.get(currentQuestionIndex);
+            
+            questionNumLabel.setText("Question " + (currentQuestionIndex + 1) + " of " + totalQuestions);
+            questionTextLabel.setText("<html>" + q.questionText + "</html>");
+            
+            buttonGroup.clearSelection();
+            for (int i = 0; i < 4; i++) {
+                if (q.choices != null && i < q.choices.length) {
+                    radioButtons[i].setVisible(true);
+                    radioButtons[i].setText("<html>" + q.choices[i] + "</html>");
+                } else {
+                    radioButtons[i].setVisible(false);
+                }
+            }
+
+            int selected = userAnswers[currentQuestionIndex];
+            if (selected >= 0 && selected < 4) {
+                radioButtons[selected].setSelected(true);
+            }
+
+            flagCheckbox.setSelected(questionFlagged[currentQuestionIndex]);
+            refTextLabel.setText("<html>" + q.referenceText + "</html>");
+            
+            updateNavigator();
+        }
+
+        private void updateNavigator() {
+            navButtonsGrid.removeAll();
+            if (currentQuizQuestions == null || currentQuizQuestions.isEmpty()) return;
+            int totalQuestions = currentQuizQuestions.size();
+            navButtonsGrid.setLayout(new GridLayout(0, 3, 10, 10));
+            
+            for (int i = 0; i < totalQuestions; i++) {
+                final int questionNum = i;
+                JPanel numBtn = new JPanel(new GridBagLayout());
+                numBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                
+                boolean isCurrent = (questionNum == currentQuestionIndex);
+                boolean isAnswered = (userAnswers[questionNum] >= 0);
+                boolean isFlagged = questionFlagged[questionNum];
+
+                Color bg = Color.WHITE;
+                Color textCol = BookrUi.COLOR_TEXT;
+                javax.swing.border.Border border = BorderFactory.createLineBorder(BookrUi.COLOR_BORDER, 1);
+
+                if (isCurrent) {
+                    bg = new Color(232, 241, 255);
+                    textCol = BookrUi.COLOR_PRIMARY;
+                    border = BorderFactory.createLineBorder(BookrUi.COLOR_PRIMARY, 2, true);
+                } else if (isFlagged) {
+                    bg = new Color(255, 247, 237);
+                    textCol = new Color(194, 120, 3);
+                    border = BorderFactory.createLineBorder(new Color(254, 215, 170), 1, true);
+                } else if (isAnswered) {
+                    bg = new Color(240, 253, 244);
+                    textCol = new Color(22, 163, 74);
+                    border = BorderFactory.createLineBorder(new Color(187, 247, 208), 1);
+                }
+
+                numBtn.setBackground(bg);
+                numBtn.setBorder(border);
+                
+                JLabel label = BookrUi.label(String.valueOf(questionNum + 1), isCurrent ? BookrUi.FONT_BODY_BOLD : BookrUi.FONT_BODY, textCol);
+                numBtn.add(label);
+
+                numBtn.addMouseListener(new java.awt.event.MouseAdapter() {
+                    @Override
+                    public void mouseClicked(java.awt.event.MouseEvent e) {
+                        currentQuestionIndex = questionNum;
+                        loadQuestion();
+                    }
+                });
+
+                navButtonsGrid.add(numBtn);
+            }
+            navButtonsGrid.revalidate();
+            navButtonsGrid.repaint();
+        }
+    }
+
+    private static JPanel generateVisual() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // Toolbar
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+        JLabel titleLabel = BookrUi.label("Generate Visual", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton backBtn = BookrUi.secondaryButton("Back to Reader");
+        backBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11);
+            }
+        });
+        toolbar.add(backBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // Split container
+        JPanel gridPanel = new JPanel(new GridBagLayout());
+        gridPanel.setBackground(BookrUi.COLOR_BG);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weighty = 1.0;
+
+        // Card 1: Parameters Form
+        JPanel formCard = BookrUi.cardPanel();
+        formCard.setLayout(new GridBagLayout());
+        formCard.setPreferredSize(new Dimension(340, 560));
+        GridBagConstraints fG = new GridBagConstraints();
+        fG.gridx = 0;
+        fG.gridy = 0;
+        fG.fill = GridBagConstraints.HORIZONTAL;
+        fG.weightx = 1.0;
+        fG.insets = new Insets(0, 0, 15, 0);
+
+        JLabel formTitle = BookrUi.label("Visual Parameters", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        formCard.add(formTitle, fG);
+
+        fG.gridy++;
+        fG.insets = new Insets(5, 0, 5, 0);
+        formCard.add(BookrUi.label("Visual Type", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fG);
+        fG.gridy++;
+        fG.insets = new Insets(0, 0, 15, 0);
+        JComboBox<String> typeCombo = new JComboBox<>(new String[]{"Flowchart (Default)", "Concept Mind Map", "Sequence Diagram", "Table Comparison"});
+        typeCombo.setFont(BookrUi.FONT_BODY);
+        typeCombo.setBackground(Color.WHITE);
+        formCard.add(typeCombo, fG);
+
+        fG.gridy++;
+        fG.insets = new Insets(5, 0, 5, 0);
+        formCard.add(BookrUi.label("Source Topic Context", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fG);
+        fG.gridy++;
+        fG.insets = new Insets(0, 0, 15, 0);
+        JComboBox<String> topicCombo = new JComboBox<>();
+        topicCombo.setFont(BookrUi.FONT_BODY);
+        topicCombo.setBackground(Color.WHITE);
+        formCard.add(topicCombo, fG);
+
+        fG.gridy++;
+        fG.insets = new Insets(5, 0, 5, 0);
+        formCard.add(BookrUi.label("Style Theme", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fG);
+        fG.gridy++;
+        fG.insets = new Insets(0, 0, 15, 0);
+        JComboBox<String> themeCombo = new JComboBox<>(new String[]{"Light Pastel (Recommended)", "Dark Tech", "Monochrome Outline"});
+        themeCombo.setFont(BookrUi.FONT_BODY);
+        themeCombo.setBackground(Color.WHITE);
+        formCard.add(themeCombo, fG);
+
+        fG.gridy++;
+        fG.insets = new Insets(5, 0, 5, 0);
+        formCard.add(BookrUi.label("Detail Level", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), fG);
+        fG.gridy++;
+        fG.insets = new Insets(0, 0, 20, 0);
+        JComboBox<String> detailCombo = new JComboBox<>(new String[]{"Balanced", "Simplified", "Comprehensive"});
+        detailCombo.setFont(BookrUi.FONT_BODY);
+        detailCombo.setBackground(Color.WHITE);
+        formCard.add(detailCombo, fG);
+
+        fG.gridy++;
+        fG.insets = new Insets(5, 0, 8, 0);
+        JCheckBox capCheck = new JCheckBox("Include explanatory captions");
+        capCheck.setFont(BookrUi.FONT_BODY);
+        capCheck.setForeground(BookrUi.COLOR_TEXT);
+        capCheck.setBackground(Color.WHITE);
+        capCheck.setSelected(true);
+        formCard.add(capCheck, fG);
+
+        fG.gridy++;
+        fG.insets = new Insets(5, 0, 20, 0);
+        JCheckBox nodeCheck = new JCheckBox("Add clickable node definitions");
+        nodeCheck.setFont(BookrUi.FONT_BODY);
+        nodeCheck.setForeground(BookrUi.COLOR_TEXT);
+        nodeCheck.setBackground(Color.WHITE);
+        nodeCheck.setSelected(true);
+        formCard.add(nodeCheck, fG);
+
+        fG.gridy++;
+        fG.insets = new Insets(10, 0, 0, 0);
+        JPanel fBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        fBtns.setBackground(Color.WHITE);
+        JButton genBtn = BookrUi.primaryButton("Generate Visual");
+        JButton cancelBtn = BookrUi.secondaryButton("Cancel");
+        cancelBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11);
+            }
+        });
+        fBtns.add(genBtn);
+        fBtns.add(Box.createHorizontalStrut(12));
+        fBtns.add(cancelBtn);
+        formCard.add(fBtns, fG);
+
+        // Card 2: Center visual preview
+        JPanel canvasCard = BookrUi.cardPanel();
+        canvasCard.setLayout(new BorderLayout(0, 15));
+        JLabel canvasTitle = BookrUi.label("Visual Canvas Preview", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        canvasCard.add(canvasTitle, BorderLayout.NORTH);
+
+        JPanel drawingPanel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                int w = getWidth();
+                int h = getHeight();
+
+                // Clear background
+                g2.setColor(BookrUi.COLOR_SOFT_PANEL);
+                g2.fillRoundRect(0, 0, w - 1, h - 1, 14, 14);
+                g2.setColor(BookrUi.COLOR_BORDER);
+                g2.drawRoundRect(0, 0, w - 1, h - 1, 14, 14);
+
+                if (currentDiagramData == null || currentDiagramData.nodes.isEmpty()) {
+                    g2.setFont(BookrUi.FONT_BODY);
+                    g2.setColor(BookrUi.COLOR_MUTED);
+                    String noDataStr = "No diagram generated yet. Select a topic and click Generate.";
+                    FontMetrics fm = g2.getFontMetrics();
+                    g2.drawString(noDataStr, (w - fm.stringWidth(noDataStr)) / 2, h / 2);
+                    g2.dispose();
+                    return;
+                }
+
+                // 1. Draw Edges (Lines & Arrowheads)
+                g2.setStroke(new BasicStroke(1.5f));
+                g2.setFont(BookrUi.FONT_SMALL);
+                for (DiagramEdge edge : currentDiagramData.edges) {
+                    DiagramNode from = null;
+                    DiagramNode to = null;
+                    for (DiagramNode n : currentDiagramData.nodes) {
+                        if (n.id.equals(edge.fromNodeId)) from = n;
+                        if (n.id.equals(edge.toNodeId)) to = n;
+                    }
+                    if (from != null && to != null) {
+                        // Find closest borders to avoid drawing lines through/under shapes
+                        int x1, y1, x2, y2;
+                        if (from.x + from.width + 10 < to.x) {
+                            // Draw from right edge to left edge
+                            x1 = from.x + from.width;
+                            y1 = from.y + from.height / 2;
+                            x2 = to.x;
+                            y2 = to.y + to.height / 2;
+                        } else if (to.x + to.width + 10 < from.x) {
+                            // Draw from left edge to right edge
+                            x1 = from.x;
+                            y1 = from.y + from.height / 2;
+                            x2 = to.x + to.width;
+                            y2 = to.y + to.height / 2;
+                        } else if (from.y + from.height + 10 < to.y) {
+                            // Draw from bottom edge to top edge
+                            x1 = from.x + from.width / 2;
+                            y1 = from.y + from.height;
+                            x2 = to.x + to.width / 2;
+                            y2 = to.y;
+                        } else if (to.y + to.height + 10 < from.y) {
+                            // Draw from top edge to bottom edge
+                            x1 = from.x + from.width / 2;
+                            y1 = from.y;
+                            x2 = to.x + to.width / 2;
+                            y2 = to.y + to.height;
+                        } else {
+                            // Fallback to center-to-center
+                            x1 = from.x + from.width / 2;
+                            y1 = from.y + from.height / 2;
+                            x2 = to.x + to.width / 2;
+                            y2 = to.y + to.height / 2;
+                        }
+
+                        g2.setColor(BookrUi.COLOR_MUTED);
+                        // Draw line with arrowhead
+                        g2.drawLine(x1, y1, x2, y2);
+                        
+                        double angle = Math.atan2(y2 - y1, x2 - x1);
+                        int arrowSize = 8;
+                        int ax1 = (int) (x2 - arrowSize * Math.cos(angle - Math.PI / 6));
+                        int ay1 = (int) (y2 - arrowSize * Math.sin(angle - Math.PI / 6));
+                        int ax2 = (int) (x2 - arrowSize * Math.cos(angle + Math.PI / 6));
+                        int ay2 = (int) (y2 - arrowSize * Math.sin(angle + Math.PI / 6));
+                        g2.fillPolygon(new int[]{x2, ax1, ax2}, new int[]{y2, ay1, ay2}, 3);
+
+                        // Draw edge label if present
+                        if (edge.label != null && !edge.label.trim().isEmpty()) {
+                            g2.setColor(BookrUi.COLOR_TEXT);
+                            int midX = (x1 + x2) / 2;
+                            int midY = (y1 + y2) / 2 - 5;
+                            g2.drawString(edge.label, midX, midY);
+                        }
+                    }
+                }
+
+                // 2. Draw Nodes
+                g2.setFont(BookrUi.FONT_SMALL);
+                for (DiagramNode node : currentDiagramData.nodes) {
+                    Color fillCol = Color.WHITE;
+                    try {
+                        fillCol = Color.decode(node.colorHex != null ? node.colorHex : "#DBEAFE");
+                    } catch (Exception e) {
+                        fillCol = new Color(219, 234, 254);
+                    }
+                    Color borderCol = fillCol.darker();
+                    
+                    g2.setColor(fillCol);
+                    g2.fillRoundRect(node.x, node.y, node.width, node.height, 10, 10);
+                    
+                    g2.setColor(borderCol);
+                    g2.drawRoundRect(node.x, node.y, node.width, node.height, 10, 10);
+                    
+                    g2.setColor(BookrUi.COLOR_TEXT);
+                    FontMetrics fm = g2.getFontMetrics();
+                    int labelWidth = fm.stringWidth(node.label);
+                    // Handle multi-line wrapping if label is too wide
+                    if (labelWidth > node.width - 8) {
+                        String[] words = node.label.split(" ");
+                        if (words.length >= 2) {
+                            String firstLine = words[0];
+                            String secondLine = node.label.substring(words[0].length()).trim();
+                            g2.drawString(firstLine, node.x + (node.width - fm.stringWidth(firstLine)) / 2, node.y + node.height / 2 - 2);
+                            g2.drawString(secondLine, node.x + (node.width - fm.stringWidth(secondLine)) / 2, node.y + node.height / 2 + 10);
+                            continue;
+                        }
+                    }
+                    g2.drawString(node.label, node.x + (node.width - labelWidth) / 2, node.y + node.height / 2 + 5);
+                }
+
+                g2.dispose();
+            }
+        };
+        drawingPanel.setPreferredSize(new Dimension(500, 360));
+        canvasCard.add(drawingPanel, BorderLayout.CENTER);
+
+        JLabel descLabel = BookrUi.label("<html><b>Visual Flowchart Preview</b><br>Shows the dynamically compiled structure representing the selected textbook section topic.</html>", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+        canvasCard.add(descLabel, BorderLayout.SOUTH);
+
+        // Card 3: Actions
+        JPanel actionsCard = BookrUi.cardPanel();
+        actionsCard.setLayout(new GridBagLayout());
+        actionsCard.setPreferredSize(new Dimension(320, 560));
+        GridBagConstraints aG = new GridBagConstraints();
+        aG.gridx = 0;
+        aG.gridy = 0;
+        aG.fill = GridBagConstraints.HORIZONTAL;
+        aG.weightx = 1.0;
+        aG.insets = new Insets(0, 0, 15, 0);
+
+        JLabel actsTitle = BookrUi.label("Visual Actions", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        actionsCard.add(actsTitle, aG);
+
+        String[] visualActions = {"Export Image", "Insert into Notes", "Ask AI to Explain Visual"};
+        for (String action : visualActions) {
+            aG.gridy++;
+            aG.insets = new Insets(6, 0, 6, 0);
+            JButton btn = (action.equals("Export Image")) ? BookrUi.primaryButton(action) : BookrUi.secondaryButton(action);
+            btn.addActionListener(e -> {
+                JOptionPane.showMessageDialog(content, action + " action completed successfully!", "Action Complete", JOptionPane.INFORMATION_MESSAGE);
+            });
+            actionsCard.add(btn, aG);
+        }
+
+        // Info box
+        aG.gridy++;
+        aG.insets = new Insets(24, 0, 0, 0);
+        JPanel metaPanel = BookrUi.softPanel();
+        metaPanel.setLayout(new BorderLayout(0, 8));
+        JLabel metaTitle = BookrUi.label("Visual Info", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        JLabel metaText = BookrUi.label("<html>Format: Vector Swing Graphics<br>Scale: Dynamic Auto-resizing<br>Source: Textbook Outline Context</html>", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+        metaPanel.add(metaTitle, BorderLayout.NORTH);
+        metaPanel.add(metaText, BorderLayout.CENTER);
+        actionsCard.add(metaPanel, aG);
+
+        // Assemble columns
+        gbc.gridx = 0;
+        gbc.weightx = 0.25;
+        gbc.insets = new Insets(0, 0, 0, 16);
+        gridPanel.add(formCard, gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 0.50;
+        gbc.insets = new Insets(0, 0, 0, 16);
+        gridPanel.add(canvasCard, gbc);
+
+        gbc.gridx = 2;
+        gbc.weightx = 0.25;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        gridPanel.add(actionsCard, gbc);
+
+        content.add(gridPanel, BorderLayout.CENTER);
+
+        // Interaction behavior to repaint when Generate is clicked
+        genBtn.addActionListener(e -> {
+            genBtn.setEnabled(false);
+            cancelBtn.setEnabled(false);
+            genBtn.setText("Generating Visual...");
+
+            var b = BookrData.getInstance().getCurrentBook();
+            String bTitle = b != null ? b.title : "Study Textbook";
+            String selectedTopic = (String) topicCombo.getSelectedItem();
+            String selectedType = (String) typeCombo.getSelectedItem();
+
+            SwingWorker<DiagramData, Void> worker = new SwingWorker<>() {
+                @Override
+                protected DiagramData doInBackground() throws Exception {
+                    if (!isCloudAiConfigured()) {
+                        Thread.sleep(1000); // Latency feel
+                        return getMockDiagram(bTitle, selectedTopic, selectedType);
+                    }
+                    
+                    String prompt = buildDiagramPrompt(bTitle, selectedTopic, selectedType);
+                    String response = callAi(prompt);
+                    
+                    try {
+                        String sanitized = response.trim();
+                        if (sanitized.contains("```")) {
+                            int start = sanitized.indexOf('{');
+                            int end = sanitized.lastIndexOf('}');
+                            if (start != -1 && end != -1 && end > start) {
+                                sanitized = sanitized.substring(start, end + 1);
+                            }
+                        }
+                        
+                        DiagramData parsed = new com.google.gson.Gson().fromJson(sanitized, DiagramData.class);
+                        if (parsed != null && parsed.nodes != null && !parsed.nodes.isEmpty()) {
+                            return parsed;
+                        }
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                    }
+                    
+                    return getMockDiagram(bTitle, selectedTopic, selectedType);
+                }
+                
+                @Override
+                protected void done() {
+                    genBtn.setEnabled(true);
+                    cancelBtn.setEnabled(true);
+                    genBtn.setText("Generate Visual");
+                    
+                    try {
+                        currentDiagramData = get();
+                        drawingPanel.repaint();
+                        JOptionPane.showMessageDialog(content, "New visual compiled successfully from context!", "Visual Generated", JOptionPane.INFORMATION_MESSAGE);
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                        JOptionPane.showMessageDialog(content, "Failed to generate visual: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            worker.execute();
+        });
+
+        // Lifecycle controls to update content dynamically
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                // Dynamically populate topics combo
+                topicCombo.removeAllItems();
+                var b = BookrData.getInstance().getCurrentBook();
+                String[] topics = {"Chapter 1: Introduction", "Chapter 2: Fundamental Concepts", "Chapter 5: Key Operations"};
+                if (b != null && b.outline != null && !b.outline.isEmpty()) {
+                    for (var item : b.outline) {
+                        topicCombo.addItem(item.title);
+                    }
+                } else {
+                    for (String t : topics) {
+                        topicCombo.addItem(t);
+                    }
+                }
+                
+                // Load default diagram if empty
+                if (currentDiagramData == null || currentDiagramData.nodes.isEmpty()) {
+                    String bTitle = b != null ? b.title : "Study Textbook";
+                    String selectedTopic = (String) topicCombo.getSelectedItem();
+                    String selectedType = (String) typeCombo.getSelectedItem();
+                    currentDiagramData = getMockDiagram(bTitle, selectedTopic, selectedType);
+                }
+                drawingPanel.repaint();
+            }
+
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {}
+
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        return BookrUi.createShell("Generate Visual", "Library", content);
+    }
+
+    private static JPanel contextScopeSelection() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // Toolbar
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+        JLabel titleLabel = BookrUi.label("AI Context Scope Selection", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton backBtn = BookrUi.secondaryButton("Back to Reader");
+        backBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11);
+            }
+        });
+        toolbar.add(backBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // Split container
+        JPanel splitPane = new JPanel(new GridLayout(1, 2, 20, 0));
+        splitPane.setBackground(BookrUi.COLOR_BG);
+
+        // Left Card: Selection Panel
+        JPanel selectCard = BookrUi.cardPanel();
+        selectCard.setLayout(new GridBagLayout());
+        GridBagConstraints sG = new GridBagConstraints();
+        sG.gridx = 0;
+        sG.gridy = 0;
+        sG.fill = GridBagConstraints.HORIZONTAL;
+        sG.weightx = 1.0;
+        sG.insets = new Insets(0, 0, 15, 0);
+
+        JLabel selectTitle = BookrUi.label("Scope Configuration", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        selectCard.add(selectTitle, sG);
+
+        var book = BookrData.getInstance().getCurrentBook();
+        String activeSec = "Active Section Only";
+        String activeCh = "Active Chapter Only";
+        String activeBk = "Entire Textbook";
+        
+        if (book != null) {
+            activeBk = "Entire Textbook (" + book.title + ")";
+            int currentPage = book.lastOpenedPage;
+            int startPage = currentPage;
+            int endPage = Math.min(book.pageCount, currentPage + 2);
+            activeSec = "Active Section Only (Page " + startPage + " - " + endPage + ")";
+            
+            String chTitle = "Unknown Chapter";
+            if (book.outline != null && !book.outline.isEmpty()) {
+                for (var item : book.outline) {
+                    if (currentPage >= item.pageNumber) {
+                        chTitle = item.title;
+                    } else {
+                        break;
+                    }
+                }
+            }
+            activeCh = "Active Chapter Only (" + chTitle + ")";
+        }
+
+        // Scope Radios
+        ButtonGroup scopeGroup = new ButtonGroup();
+        String[] ranges = {
+            activeSec,
+            activeCh,
+            activeBk,
+            "Custom Scope Selection..."
+        };
+        
+        for (int i = 0; i < ranges.length; i++) {
+            sG.gridy++;
+            sG.insets = new Insets(6, 0, 6, 0);
+            JRadioButton radio = new JRadioButton(ranges[i]);
+            radio.setFont(BookrUi.FONT_BODY);
+            radio.setForeground(BookrUi.COLOR_TEXT);
+            radio.setBackground(Color.WHITE);
+            if (i == 1) radio.setSelected(true); // default chapter level
+            scopeGroup.add(radio);
+            selectCard.add(radio, sG);
+        }
+
+        // Page range panel
+        sG.gridy++;
+        sG.insets = new Insets(15, 0, 10, 0);
+        selectCard.add(BookrUi.label("Custom Page Range Context", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), sG);
+        
+        sG.gridy++;
+        sG.insets = new Insets(0, 0, 15, 0);
+        JPanel rangePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        rangePanel.setBackground(Color.WHITE);
+        
+        JTextField fromField = BookrUi.placeholderField("From page");
+        fromField.setText(book != null ? String.valueOf(book.lastOpenedPage) : "119");
+        fromField.setPreferredSize(new Dimension(100, 38));
+        
+        JTextField toField = BookrUi.placeholderField("To page");
+        toField.setText(book != null ? String.valueOf(Math.min(book.pageCount, book.lastOpenedPage + 10)) : "148");
+        toField.setPreferredSize(new Dimension(100, 38));
+        
+        rangePanel.add(BookrUi.label("From page:", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED));
+        rangePanel.add(fromField);
+        rangePanel.add(BookrUi.label("To page:", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED));
+        rangePanel.add(toField);
+        selectCard.add(rangePanel, sG);
+
+        // Grounding Strength Selector
+        sG.gridy++;
+        sG.insets = new Insets(10, 0, 5, 0);
+        selectCard.add(BookrUi.label("AI Grounding Constraints", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), sG);
+
+        sG.gridy++;
+        sG.insets = new Insets(0, 0, 20, 0);
+        JComboBox<String> constraintCombo = new JComboBox<>(new String[]{
+            "Strictly Grounded (AI will only refer to textbook facts)",
+            "Extended Knowledge (AI uses external concepts for tutoring)",
+            "Hybrid Mode (Textbook prioritized, external explanations allowed)"
+        });
+        constraintCombo.setFont(BookrUi.FONT_BODY);
+        constraintCombo.setBackground(Color.WHITE);
+        
+        if (BookrData.getInstance().useTextbookOnlyResponse) {
+            constraintCombo.setSelectedIndex(0);
+        } else {
+            constraintCombo.setSelectedIndex(1);
+        }
+        selectCard.add(constraintCombo, sG);
+
+        // Action Buttons
+        sG.gridy++;
+        sG.insets = new Insets(10, 0, 0, 0);
+        JPanel actsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        actsPanel.setBackground(Color.WHITE);
+        JButton saveBtn = BookrUi.primaryButton("Save Scope Preferences");
+        saveBtn.addActionListener(e -> {
+            if (constraintCombo.getSelectedIndex() == 0) {
+                BookrData.getInstance().useTextbookOnlyResponse = true;
+            } else {
+                BookrData.getInstance().useTextbookOnlyResponse = false;
+            }
+            BookrData.getInstance().save();
+            JOptionPane.showMessageDialog(content, "AI context scope saved successfully!", "Scope Saved", JOptionPane.INFORMATION_MESSAGE);
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(11); // Switch back to Reader
+            }
+        });
+        JButton resetBtn = BookrUi.secondaryButton("Reset to Default");
+        resetBtn.addActionListener(e -> {
+            constraintCombo.setSelectedIndex(0);
+            if (book != null) {
+                fromField.setText(String.valueOf(book.lastOpenedPage));
+                toField.setText(String.valueOf(Math.min(book.pageCount, book.lastOpenedPage + 10)));
+            } else {
+                fromField.setText("119");
+                toField.setText("148");
+            }
+        });
+        
+        actsPanel.add(saveBtn);
+        actsPanel.add(Box.createHorizontalStrut(12));
+        actsPanel.add(resetBtn);
+        selectCard.add(actsPanel, sG);
+
+        splitPane.add(selectCard);
+
+        // Right Card: Context Analytics / Info Panel
+        JPanel statsCard = BookrUi.cardPanel();
+        statsCard.setLayout(new GridBagLayout());
+        GridBagConstraints iG = new GridBagConstraints();
+        iG.gridx = 0;
+        iG.gridy = 0;
+        iG.fill = GridBagConstraints.HORIZONTAL;
+        iG.weightx = 1.0;
+        iG.insets = new Insets(0, 0, 15, 0);
+
+        JLabel statsTitle = BookrUi.label("Active Context Analytics", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        statsCard.add(statsTitle, iG);
+
+        String[][] statsData = {
+            {"Text Tokens Loaded", book != null ? (book.pageCount * 300) + " words" : "12,450 words"},
+            {"Extracted Diagrams", book != null ? "6 active visuals" : "8 active visuals"},
+            {"Detected Keywords", book != null ? "12 active terms" : "15 active terms"},
+            {"Est. Response Latency", "0.8 seconds (Cached)"}
+        };
+
+        for (int i = 0; i < statsData.length; i++) {
+            iG.gridy++;
+            iG.insets = new Insets(6, 0, 6, 0);
+            JPanel rowPanel = BookrUi.softPanel();
+            rowPanel.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+                BorderFactory.createEmptyBorder(10, 15, 10, 15)
+            ));
+            rowPanel.setLayout(new BorderLayout());
+            
+            JLabel numLabel = BookrUi.label(statsData[i][1], BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_PRIMARY);
+            JLabel nameLabel = BookrUi.label(statsData[i][0], BookrUi.FONT_BODY, BookrUi.COLOR_TEXT);
+            
+            rowPanel.add(nameLabel, BorderLayout.WEST);
+            rowPanel.add(numLabel, BorderLayout.EAST);
+            statsCard.add(rowPanel, iG);
+        }
+
+        splitPane.add(statsCard);
+        content.add(splitPane, BorderLayout.CENTER);
+
+        return BookrUi.createShell("AI Context Scope Selection", "Library", content);
+    }
+
+    private static JPanel notificationsPanel() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // Toolbar
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+        JLabel titleLabel = BookrUi.label("Notifications Panel", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton clearAllBtn = BookrUi.secondaryButton("Clear All");
+        toolbar.add(clearAllBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // Split container
+        JPanel splitPane = new JPanel(new GridBagLayout());
+        splitPane.setBackground(BookrUi.COLOR_BG);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weighty = 1.0;
+
+        // Left Card: Notifications list
+        JPanel listCard = BookrUi.cardPanel();
+        listCard.setLayout(new BorderLayout(0, 12));
+        listCard.setPreferredSize(new Dimension(500, 560));
+        
+        // Filter tabs
+        JPanel tabsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        tabsPanel.setBackground(Color.WHITE);
+        
+        JButton tabAll = BookrUi.primaryButton("All");
+        JButton tabUnread = BookrUi.secondaryButton("Unread");
+        JButton tabAi = BookrUi.secondaryButton("AI Alerts");
+        tabsPanel.add(tabAll);
+        tabsPanel.add(tabUnread);
+        tabsPanel.add(tabAi);
+        listCard.add(tabsPanel, BorderLayout.NORTH);
+
+        // List container
+        JPanel listItemsPanel = new JPanel();
+        listItemsPanel.setLayout(new BoxLayout(listItemsPanel, BoxLayout.Y_AXIS));
+        listItemsPanel.setBackground(Color.WHITE);
+
+        JScrollPane listScroll = new JScrollPane(listItemsPanel);
+        listScroll.setBorder(null);
+        listCard.add(listScroll, BorderLayout.CENTER);
+
+        // Right Card: Detail preview
+        JPanel detailsCard = BookrUi.cardPanel();
+        detailsCard.setLayout(new GridBagLayout());
+        GridBagConstraints dG = new GridBagConstraints();
+        dG.gridx = 0;
+        dG.gridy = 0;
+        dG.fill = GridBagConstraints.HORIZONTAL;
+        dG.weightx = 1.0;
+        dG.insets = new Insets(0, 0, 8, 0);
+
+        JLabel previewTitleLabel = BookrUi.label("No Notification Selected", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        detailsCard.add(previewTitleLabel, dG);
+
+        dG.gridy++;
+        dG.insets = new Insets(0, 0, 15, 0);
+        JLabel previewTimeLabel = BookrUi.label("", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+        detailsCard.add(previewTimeLabel, dG);
+
+        dG.gridy++;
+        dG.fill = GridBagConstraints.BOTH;
+        dG.weighty = 1.0;
+        dG.insets = new Insets(0, 0, 20, 0);
+        JTextArea previewTextArea = new JTextArea();
+        previewTextArea.setEditable(false);
+        previewTextArea.setBackground(BookrUi.COLOR_SOFT_PANEL);
+        previewTextArea.setFont(BookrUi.FONT_BODY);
+        previewTextArea.setForeground(BookrUi.COLOR_TEXT);
+        previewTextArea.setLineWrap(true);
+        previewTextArea.setWrapStyleWord(true);
+        previewTextArea.setMargin(new Insets(12, 12, 12, 12));
+        previewTextArea.setText("Select a notification from the list to view its details.");
+        JScrollPane textScroll = new JScrollPane(previewTextArea);
+        textScroll.setBorder(new LineBorder(BookrUi.COLOR_BORDER, 1, true));
+        detailsCard.add(textScroll, dG);
+
+        // Button row
+        dG.gridy++;
+        dG.fill = GridBagConstraints.HORIZONTAL;
+        dG.weighty = 0.0;
+        dG.insets = new Insets(10, 0, 0, 0);
+        JPanel buttonRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        buttonRow.setBackground(Color.WHITE);
+        JButton openBtn = BookrUi.primaryButton("Open Context");
+        JButton dismissBtn = BookrUi.secondaryButton("Dismiss");
+        buttonRow.add(openBtn);
+        buttonRow.add(Box.createHorizontalStrut(12));
+        buttonRow.add(dismissBtn);
+        detailsCard.add(buttonRow, dG);
+
+        final String[] activeFilter = {"All"}; // mutable filter state
+
+        // Runnable helper to refresh lists and details
+        Runnable refreshView = new Runnable() {
+            @Override
+            public void run() {
+                listItemsPanel.removeAll();
+                var data = BookrData.getInstance();
+                java.util.List<BookrData.NotificationItem> sourceList = data.notifications;
+                java.util.List<BookrData.NotificationItem> filtered = new java.util.ArrayList<>();
+                
+                for (var item : sourceList) {
+                    if (activeFilter[0].equals("Unread") && !item.unread) {
+                        continue;
+                    }
+                    if (activeFilter[0].equals("AI Alerts")) {
+                        boolean isAi = (item.type != null && item.type.equalsIgnoreCase("alert"))
+                                    || (item.title != null && item.title.toLowerCase().contains("ai"))
+                                    || (item.message != null && item.message.toLowerCase().contains("ai"));
+                        if (!isAi) continue;
+                    }
+                    filtered.add(item);
+                }
+
+                if (filtered.isEmpty()) {
+                    JPanel emptyPanel = new JPanel(new GridBagLayout());
+                    emptyPanel.setBackground(Color.WHITE);
+                    JLabel emptyLabel = BookrUi.label("No notifications found under this filter.", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+                    emptyPanel.add(emptyLabel);
+                    listItemsPanel.add(emptyPanel);
+                    
+                    selectedNotification = null;
+                    previewTitleLabel.setText("No Notification Selected");
+                    previewTimeLabel.setText("");
+                    previewTextArea.setText("Select a notification from the list to view its details.");
+                    openBtn.setEnabled(false);
+                    dismissBtn.setEnabled(false);
+                } else {
+                    openBtn.setEnabled(true);
+                    dismissBtn.setEnabled(true);
+                    
+                    // Default selection
+                    if (selectedNotification == null || !filtered.contains(selectedNotification)) {
+                        selectedNotification = filtered.get(0);
+                    }
+
+                    // Update details for the selected notification
+                    previewTitleLabel.setText(selectedNotification.title);
+                    previewTimeLabel.setText(selectedNotification.timestamp + " | Status: " + (selectedNotification.unread ? "Unread" : "Read"));
+                    previewTextArea.setText(selectedNotification.message);
+
+                    // Build rows
+                    for (int i = 0; i < filtered.size(); i++) {
+                        final BookrData.NotificationItem notif = filtered.get(i);
+                        boolean isSelected = notif.equals(selectedNotification);
+
+                        JPanel row = new JPanel(new GridBagLayout());
+                        row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                        row.setBackground(isSelected ? new Color(232, 241, 255) : BookrUi.COLOR_SOFT_PANEL);
+                        row.setBorder(BorderFactory.createCompoundBorder(
+                            new LineBorder(isSelected ? BookrUi.COLOR_PRIMARY : BookrUi.COLOR_BORDER, 1, true),
+                            BorderFactory.createEmptyBorder(12, 16, 12, 16)
+                        ));
+
+                        GridBagConstraints rG = new GridBagConstraints();
+                        rG.gridx = 0;
+                        rG.gridy = 0;
+                        rG.anchor = GridBagConstraints.WEST;
+                        rG.fill = GridBagConstraints.HORIZONTAL;
+                        rG.weightx = 1.0;
+
+                        JPanel titleRow = new JPanel(new BorderLayout());
+                        titleRow.setOpaque(false);
+                        JLabel titleLbl = BookrUi.label(notif.title, BookrUi.FONT_BODY_BOLD, notif.unread ? BookrUi.COLOR_PRIMARY : BookrUi.COLOR_TEXT);
+                        JLabel timeLbl = BookrUi.label(notif.timestamp, BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+                        titleRow.add(titleLbl, BorderLayout.CENTER);
+                        titleRow.add(timeLbl, BorderLayout.EAST);
+                        row.add(titleRow, rG);
+
+                        rG.gridy++;
+                        rG.insets = new Insets(4, 0, 0, 0);
+                        JLabel descLbl = BookrUi.label("<html>" + notif.message + "</html>", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+                        row.add(descLbl, rG);
+
+                        row.addMouseListener(new java.awt.event.MouseAdapter() {
+                            @Override
+                            public void mouseClicked(java.awt.event.MouseEvent e) {
+                                selectedNotification = notif;
+                                if (notif.unread) {
+                                    notif.unread = false;
+                                    BookrData.getInstance().save();
+                                }
+                                run(); // refresh view
+                            }
+                        });
+
+                        listItemsPanel.add(row);
+                        listItemsPanel.add(Box.createVerticalStrut(10));
+                    }
+                }
+                listItemsPanel.revalidate();
+                listItemsPanel.repaint();
+            }
+        };
+
+        // Tab click listeners
+        tabAll.addActionListener(e -> {
+            activeFilter[0] = "All";
+            tabAll.setFont(BookrUi.FONT_BODY_BOLD);
+            tabAll.setBackground(BookrUi.COLOR_PRIMARY);
+            tabAll.setForeground(Color.BLACK);
+            
+            tabUnread.setFont(BookrUi.FONT_BODY);
+            tabUnread.setBackground(Color.WHITE);
+            tabUnread.setForeground(BookrUi.COLOR_TEXT);
+            
+            tabAi.setFont(BookrUi.FONT_BODY);
+            tabAi.setBackground(Color.WHITE);
+            tabAi.setForeground(BookrUi.COLOR_TEXT);
+            
+            refreshView.run();
+        });
+
+        tabUnread.addActionListener(e -> {
+            activeFilter[0] = "Unread";
+            tabUnread.setFont(BookrUi.FONT_BODY_BOLD);
+            tabUnread.setBackground(BookrUi.COLOR_PRIMARY);
+            tabUnread.setForeground(Color.BLACK);
+            
+            tabAll.setFont(BookrUi.FONT_BODY);
+            tabAll.setBackground(Color.WHITE);
+            tabAll.setForeground(BookrUi.COLOR_TEXT);
+            
+            tabAi.setFont(BookrUi.FONT_BODY);
+            tabAi.setBackground(Color.WHITE);
+            tabAi.setForeground(BookrUi.COLOR_TEXT);
+            
+            refreshView.run();
+        });
+
+        tabAi.addActionListener(e -> {
+            activeFilter[0] = "AI Alerts";
+            tabAi.setFont(BookrUi.FONT_BODY_BOLD);
+            tabAi.setBackground(BookrUi.COLOR_PRIMARY);
+            tabAi.setForeground(Color.BLACK);
+            
+            tabAll.setFont(BookrUi.FONT_BODY);
+            tabAll.setBackground(Color.WHITE);
+            tabAll.setForeground(BookrUi.COLOR_TEXT);
+            
+            tabUnread.setFont(BookrUi.FONT_BODY);
+            tabUnread.setBackground(Color.WHITE);
+            tabUnread.setForeground(BookrUi.COLOR_TEXT);
+            
+            refreshView.run();
+        });
+
+        // Open context button
+        openBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                // If it is a quiz context, open Quiz (Screen 19) or Dashboard
+                if (selectedNotification != null && selectedNotification.title.toLowerCase().contains("quiz")) {
+                    BookrPrototypeApp.getInstance().selectScreen(19);
+                } else {
+                    BookrPrototypeApp.getInstance().selectScreen(6); // Go to Dashboard
+                }
+            }
+        });
+
+        // Dismiss selected notification
+        dismissBtn.addActionListener(e -> {
+            if (selectedNotification != null) {
+                BookrData.getInstance().notifications.remove(selectedNotification);
+                BookrData.getInstance().save();
+                selectedNotification = null;
+                refreshView.run();
+                JOptionPane.showMessageDialog(content, "Notification dismissed!", "Notification Removed", JOptionPane.INFORMATION_MESSAGE);
+            }
+        });
+
+        // Clear all notifications
+        clearAllBtn.addActionListener(e -> {
+            int opt = JOptionPane.showConfirmDialog(content, "Are you sure you want to clear all notifications?", "Clear All", JOptionPane.YES_NO_OPTION);
+            if (opt == JOptionPane.YES_OPTION) {
+                BookrData.getInstance().notifications.clear();
+                BookrData.getInstance().save();
+                selectedNotification = null;
+                refreshView.run();
+            }
+        });
+
+        // Assemble columns
+        gbc.gridx = 0;
+        gbc.weightx = 0.45;
+        gbc.insets = new Insets(0, 0, 0, 16);
+        splitPane.add(listCard, gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 0.55;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        splitPane.add(detailsCard, gbc);
+
+        content.add(splitPane, BorderLayout.CENTER);
+
+        // Lifecycle controls to update content dynamically
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                BookrData.getInstance().load();
+                selectedNotification = null;
+                refreshView.run();
+            }
+
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {}
+
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        return BookrUi.createShell("Notifications Panel", "Notifications", content);
+    }
+
+    private static JPanel generalSettings() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                var data = BookrData.getInstance();
+                if (settingsStartPageCombo != null) {
+                    String savedOpen = data.defaultOpenBehavior;
+                    if (savedOpen.contains("Dashboard")) settingsStartPageCombo.setSelectedIndex(0);
+                    else if (savedOpen.contains("Recent")) settingsStartPageCombo.setSelectedIndex(1);
+                    else settingsStartPageCombo.setSelectedIndex(2);
+                }
+                if (settingsTextbookOnlyCheck != null) {
+                    settingsTextbookOnlyCheck.setSelected(data.useTextbookOnlyResponse);
+                }
+                if (settingsAiProviderCombo != null) {
+                    String savedProv = data.selectedAiProvider;
+                    if ("OpenAI".equalsIgnoreCase(savedProv)) settingsAiProviderCombo.setSelectedIndex(1);
+                    else if ("Anthropic".equalsIgnoreCase(savedProv)) settingsAiProviderCombo.setSelectedIndex(2);
+                    else settingsAiProviderCombo.setSelectedIndex(0);
+                }
+                if (settingsGeminiKeyField != null) settingsGeminiKeyField.setText(data.geminiApiKey);
+                if (settingsGeminiUrlField != null) settingsGeminiUrlField.setText(data.geminiApiUrl);
+                if (settingsOpenaiKeyField != null) settingsOpenaiKeyField.setText(data.openaiApiKey);
+                if (settingsOpenaiUrlField != null) settingsOpenaiUrlField.setText(data.openaiApiUrl);
+                if (settingsAnthropicKeyField != null) settingsAnthropicKeyField.setText(data.anthropicApiKey);
+                if (settingsAnthropicUrlField != null) settingsAnthropicUrlField.setText(data.anthropicApiUrl);
+                if (settingsUseProcessingServiceCheck != null) settingsUseProcessingServiceCheck.setSelected(data.useProcessingService);
+                if (settingsProcessingServiceUrlField != null) settingsProcessingServiceUrlField.setText(data.processingServiceUrl);
+                
+                var curUser = data.getCurrentUser();
+                if (curUser != null) {
+                    if (settingsRecoveryAnswerField != null) settingsRecoveryAnswerField.setText(curUser.securityAnswer);
+                    if (settingsProfileNameField != null) settingsProfileNameField.setText(curUser.fullName);
+                    if (settingsProfileUserField != null) settingsProfileUserField.setText(curUser.username);
+                }
+            }
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {}
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        // Left Sidebar: Categories list
+        JPanel sidebar = BookrUi.cardPanel();
+        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+        sidebar.setPreferredSize(new Dimension(240, 600));
+        sidebar.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(BookrUi.COLOR_BORDER, 1, true),
+            BorderFactory.createEmptyBorder(15, 10, 15, 10)
+        ));
+
+        JLabel menuTitle = BookrUi.label("Settings Menu", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT);
+        menuTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sidebar.add(menuTitle);
+        sidebar.add(Box.createVerticalStrut(15));
+
+        String[] categories = {
+            "General Settings",
+            "Reader Preferences",
+            "AI Settings",
+            "Notifications",
+            "Storage & Cache",
+            "Privacy & Security",
+            "Account Settings"
+        };
+
+        // Right Content: CardLayout
+        CardLayout cardLayout = new CardLayout();
+        JPanel cardPanel = new JPanel(cardLayout);
+        cardPanel.setBackground(BookrUi.COLOR_BG);
+
+        // Define Category Panels
+        JPanel generalPanel = createGeneralSettingsSub();
+        JPanel readerPanel = createReaderSettingsSub();
+        JPanel aiPanel = createAiSettingsSub(cardPanel);
+        JPanel notifPanel = createNotifSettingsSub();
+        JPanel storagePanel = createStorageSettingsSub(cardPanel);
+        JPanel privacyPanel = createPrivacySettingsSub();
+        JPanel accountPanel = createAccountSettingsSub();
+
+        cardPanel.add(generalPanel, "General Settings");
+        cardPanel.add(readerPanel, "Reader Preferences");
+        cardPanel.add(aiPanel, "AI Settings");
+        cardPanel.add(notifPanel, "Notifications");
+        cardPanel.add(storagePanel, "Storage & Cache");
+        cardPanel.add(privacyPanel, "Privacy & Security");
+        cardPanel.add(accountPanel, "Account Settings");
+
+        // Add Category Buttons
+        JButton[] buttons = new JButton[categories.length];
+        for (int i = 0; i < categories.length; i++) {
+            final String catName = categories[i];
+            JButton btn = new JButton(catName);
+            btn.setFont(BookrUi.FONT_BODY_BOLD);
+            btn.setForeground(i == 0 ? BookrUi.COLOR_PRIMARY : BookrUi.COLOR_MUTED);
+            btn.setBackground(i == 0 ? new Color(239, 246, 255) : Color.WHITE);
+            btn.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
+            btn.setHorizontalAlignment(SwingConstants.LEFT);
+            btn.setMaximumSize(new Dimension(220, 42));
+            btn.setFocusPainted(false);
+            btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            btn.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            btn.addActionListener(e -> {
+                cardLayout.show(cardPanel, catName);
+                for (JButton otherBtn : buttons) {
+                    otherBtn.setForeground(BookrUi.COLOR_MUTED);
+                    otherBtn.setBackground(Color.WHITE);
+                }
+                btn.setForeground(BookrUi.COLOR_PRIMARY);
+                btn.setBackground(new Color(239, 246, 255));
+            });
+
+            buttons[i] = btn;
+            sidebar.add(btn);
+            sidebar.add(Box.createVerticalStrut(6));
+        }
+
+        sidebar.add(Box.createVerticalGlue());
+
+        // Save & Cancel Row
+        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        actionPanel.setBackground(BookrUi.COLOR_BG);
+
+        JButton saveBtn = BookrUi.primaryButton("Save All Changes");
+        saveBtn.addActionListener(e -> {
+            saveGeneralSettings();
+            saveReaderSettings();
+            saveAiSettings(aiPanel);
+            saveNotifSettings();
+            saveStorageSettings(storagePanel);
+            savePrivacySettings();
+            saveAccountSettings();
+
+            BookrData.getInstance().save();
+            JOptionPane.showMessageDialog(content, "All application settings saved successfully!", "Settings Saved", JOptionPane.INFORMATION_MESSAGE);
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(6); // Go to Dashboard
+            }
+        });
+
+        JButton cancelBtn = BookrUi.secondaryButton("Cancel");
+        cancelBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(6);
+            }
+        });
+
+        actionPanel.add(cancelBtn);
+        actionPanel.add(saveBtn);
+
+        JPanel mainGrid = new JPanel(new BorderLayout(20, 0));
+        mainGrid.setBackground(BookrUi.COLOR_BG);
+        mainGrid.add(sidebar, BorderLayout.WEST);
+        mainGrid.add(cardPanel, BorderLayout.CENTER);
+
+        content.add(mainGrid, BorderLayout.CENTER);
+        content.add(actionPanel, BorderLayout.SOUTH);
+
+        return BookrUi.createShell("Settings", "Settings", content);
+    }
+
+    private static JPanel createGeneralSettingsSub() {
+        JPanel panel = BookrUi.cardPanel();
+        panel.setLayout(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0; gbc.gridy = 0; gbc.fill = GridBagConstraints.HORIZONTAL; gbc.weightx = 1.0; gbc.insets = new Insets(0, 0, 15, 0);
+
+        panel.add(BookrUi.label("General Settings", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT), gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Interface Language", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 15, 0);
+        settingsLanguageCombo = new JComboBox<>(new String[]{"English (US)", "Arabic (العربية)", "French (Français)"});
+        settingsLanguageCombo.setFont(BookrUi.FONT_BODY);
+        settingsLanguageCombo.setBackground(Color.WHITE);
+        panel.add(settingsLanguageCombo, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Default Landing Screen", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 15, 0);
+        settingsStartPageCombo = new JComboBox<>(new String[]{"Dashboard", "Recent Books", "Library"});
+        settingsStartPageCombo.setFont(BookrUi.FONT_BODY);
+        settingsStartPageCombo.setBackground(Color.WHITE);
+        String savedOpen = BookrData.getInstance().defaultOpenBehavior;
+        if (savedOpen.contains("Dashboard")) settingsStartPageCombo.setSelectedIndex(0);
+        else if (savedOpen.contains("Recent")) settingsStartPageCombo.setSelectedIndex(1);
+        else settingsStartPageCombo.setSelectedIndex(2);
+        panel.add(settingsStartPageCombo, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 15, 0);
+        settingsAutoSaveCheck = new JCheckBox("Auto-save study progress and highlights periodically");
+        settingsAutoSaveCheck.setFont(BookrUi.FONT_BODY);
+        settingsAutoSaveCheck.setForeground(BookrUi.COLOR_TEXT);
+        settingsAutoSaveCheck.setBackground(Color.WHITE);
+        settingsAutoSaveCheck.setSelected(true);
+        panel.add(settingsAutoSaveCheck, gbc);
+
+        return panel;
+    }
+
+    private static void saveGeneralSettings() {
+        String startOpt = (String) settingsStartPageCombo.getSelectedItem();
+        BookrData.getInstance().defaultOpenBehavior = "Open to " + startOpt.toLowerCase();
+    }
+
+    private static JPanel createReaderSettingsSub() {
+        JPanel panel = BookrUi.cardPanel();
+        panel.setLayout(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0; gbc.gridy = 0; gbc.fill = GridBagConstraints.HORIZONTAL; gbc.weightx = 1.0; gbc.insets = new Insets(0, 0, 15, 0);
+
+        panel.add(BookrUi.label("Reader Preferences", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT), gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Default Page Zoom (%)", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 15, 0);
+        settingsZoomField = new JTextField("100%");
+        settingsZoomField.setFont(BookrUi.FONT_BODY);
+        panel.add(settingsZoomField, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Reading Layout Mode", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 15, 0);
+        settingsReadingModeCombo = new JComboBox<>(new String[]{"Single Page Viewer", "Continuous Vertical Scroll"});
+        settingsReadingModeCombo.setFont(BookrUi.FONT_BODY);
+        settingsReadingModeCombo.setBackground(Color.WHITE);
+        panel.add(settingsReadingModeCombo, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        settingsShowThumbnailsCheck = new JCheckBox("Show page thumbnails panel on left sidebar");
+        settingsShowThumbnailsCheck.setFont(BookrUi.FONT_BODY);
+        settingsShowThumbnailsCheck.setBackground(Color.WHITE);
+        settingsShowThumbnailsCheck.setSelected(true);
+        panel.add(settingsShowThumbnailsCheck, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        settingsAutoOpenCheck = new JCheckBox("Automatically reopen textbook to last studied page");
+        settingsAutoOpenCheck.setFont(BookrUi.FONT_BODY);
+        settingsAutoOpenCheck.setBackground(Color.WHITE);
+        settingsAutoOpenCheck.setSelected(true);
+        panel.add(settingsAutoOpenCheck, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 15, 0);
+        settingsTextbookOnlyCheck = new JCheckBox("Constrain AI answers strictly to textbook context (no external search)");
+        settingsTextbookOnlyCheck.setFont(BookrUi.FONT_BODY);
+        settingsTextbookOnlyCheck.setBackground(Color.WHITE);
+        settingsTextbookOnlyCheck.setSelected(BookrData.getInstance().useTextbookOnlyResponse);
+        panel.add(settingsTextbookOnlyCheck, gbc);
+
+        return panel;
+    }
+
+    private static void saveReaderSettings() {
+        BookrData.getInstance().useTextbookOnlyResponse = settingsTextbookOnlyCheck.isSelected();
+    }
+
+    private static JPanel createAiSettingsSub(JPanel parent) {
+        JPanel panel = BookrUi.cardPanel();
+        panel.setLayout(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0; gbc.gridy = 0; gbc.fill = GridBagConstraints.HORIZONTAL; gbc.weightx = 1.0; gbc.insets = new Insets(0, 0, 15, 0);
+
+        panel.add(BookrUi.label("AI Tutor & API Configuration", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT), gbc);
+
+        // Active Provider
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Active Cloud AI Provider", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 15, 0);
+        settingsAiProviderCombo = new JComboBox<>(new String[]{"Google Gemini", "OpenAI", "Anthropic"});
+        settingsAiProviderCombo.setFont(BookrUi.FONT_BODY);
+        settingsAiProviderCombo.setBackground(Color.WHITE);
+        String savedProv = BookrData.getInstance().selectedAiProvider;
+        if ("OpenAI".equalsIgnoreCase(savedProv)) settingsAiProviderCombo.setSelectedIndex(1);
+        else if ("Anthropic".equalsIgnoreCase(savedProv)) settingsAiProviderCombo.setSelectedIndex(2);
+        else settingsAiProviderCombo.setSelectedIndex(0);
+        panel.add(settingsAiProviderCombo, gbc);
+
+        // Keys & URLs
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Google Gemini Key & Endpoint URL", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 6, 0);
+        settingsGeminiKeyField = new JPasswordField(BookrData.getInstance().geminiApiKey);
+        panel.add(settingsGeminiKeyField, gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 12, 0);
+        settingsGeminiUrlField = new JTextField(BookrData.getInstance().geminiApiUrl);
+        panel.add(settingsGeminiUrlField, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("OpenAI API Key & Endpoint URL", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 6, 0);
+        settingsOpenaiKeyField = new JPasswordField(BookrData.getInstance().openaiApiKey);
+        panel.add(settingsOpenaiKeyField, gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 12, 0);
+        settingsOpenaiUrlField = new JTextField(BookrData.getInstance().openaiApiUrl);
+        panel.add(settingsOpenaiUrlField, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Anthropic Claude API Key & Endpoint URL", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 6, 0);
+        settingsAnthropicKeyField = new JPasswordField(BookrData.getInstance().anthropicApiKey);
+        panel.add(settingsAnthropicKeyField, gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 12, 0);
+        settingsAnthropicUrlField = new JTextField(BookrData.getInstance().anthropicApiUrl);
+        panel.add(settingsAnthropicUrlField, gbc);
+
+        // Config File upload button
+        gbc.gridy++; gbc.insets = new Insets(10, 0, 15, 0);
+        JButton importBtn = BookrUi.primaryButton("Import API Config File (.env / .json)");
+        importBtn.addActionListener(e -> importApiConfig(parent));
+        panel.add(importBtn, gbc);
+
+        // Divider
+        gbc.gridy++; gbc.insets = new Insets(15, 0, 15, 0);
+        JSeparator sep = new JSeparator(JSeparator.HORIZONTAL);
+        panel.add(sep, gbc);
+
+        // Microservices processing settings
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        settingsUseProcessingServiceCheck = new JCheckBox("Use local microservice for PDF extraction & structure");
+        settingsUseProcessingServiceCheck.setFont(BookrUi.FONT_BODY_BOLD);
+        settingsUseProcessingServiceCheck.setBackground(Color.WHITE);
+        settingsUseProcessingServiceCheck.setSelected(BookrData.getInstance().useProcessingService);
+        panel.add(settingsUseProcessingServiceCheck, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Microservice API URL Endpoint", BookrUi.FONT_BODY, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 10, 0);
+        settingsProcessingServiceUrlField = new JTextField(BookrData.getInstance().processingServiceUrl);
+        panel.add(settingsProcessingServiceUrlField, gbc);
+
+        // Actions Row for Microservice pings
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 0, 0);
+        JPanel serviceRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        serviceRow.setBackground(Color.WHITE);
+
+        JButton testBtn = BookrUi.secondaryButton("Test Connection");
+        testBtn.addActionListener(e -> {
+            String urlStr = settingsProcessingServiceUrlField.getText().trim();
+            new Thread(() -> {
+                try {
+                    java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+                    java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                        .uri(java.net.URI.create(urlStr + "/health"))
+                        .timeout(java.time.Duration.ofSeconds(3))
+                        .GET()
+                        .build();
+                    var resp = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+                    if (resp.statusCode() == 200) {
+                        SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(parent, "Connected successfully! Response:\n" + resp.body(), "Connection Success", JOptionPane.INFORMATION_MESSAGE));
+                    } else {
+                        SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(parent, "Failed: Server returned status " + resp.statusCode(), "Connection Error", JOptionPane.ERROR_MESSAGE));
+                    }
+                } catch (Exception ex) {
+                    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(parent, "Offline: Could not connect to " + urlStr + " (" + ex.getMessage() + ")", "Connection Failed", JOptionPane.ERROR_MESSAGE));
+                }
+            }).start();
+        });
+
+        JButton startSvcBtn = BookrUi.secondaryButton("Start Local Service");
+        startSvcBtn.addActionListener(e -> {
+            com.bookr.prototype.service.ProcessingService.startService(5050);
+            JOptionPane.showMessageDialog(parent, "Local Java background microservice launched on port 5050!", "Service Launched", JOptionPane.INFORMATION_MESSAGE);
+        });
+
+        serviceRow.add(testBtn);
+        serviceRow.add(Box.createHorizontalStrut(12));
+        serviceRow.add(startSvcBtn);
+        panel.add(serviceRow, gbc);
+
+        return panel;
+    }
+
+    private static void importApiConfig(JPanel parent) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Config Files (*.env, *.json, *.properties)", "env", "json", "properties", "txt"));
+        int result = chooser.showOpenDialog(parent);
+        if (result == JFileChooser.APPROVE_OPTION) {
+            java.io.File file = chooser.getSelectedFile();
+            try {
+                String content = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+                if (file.getName().endsWith(".json")) {
+                    com.google.gson.Gson gson = new com.google.gson.Gson();
+                    java.util.Map<?, ?> map = gson.fromJson(content, java.util.Map.class);
+                    if (map != null) {
+                        if (map.containsKey("geminiApiKey")) settingsGeminiKeyField.setText((String) map.get("geminiApiKey"));
+                        if (map.containsKey("openaiApiKey")) settingsOpenaiKeyField.setText((String) map.get("openaiApiKey"));
+                        if (map.containsKey("anthropicApiKey")) settingsAnthropicKeyField.setText((String) map.get("anthropicApiKey"));
+                        if (map.containsKey("geminiApiUrl")) settingsGeminiUrlField.setText((String) map.get("geminiApiUrl"));
+                        if (map.containsKey("openaiApiUrl")) settingsOpenaiUrlField.setText((String) map.get("openaiApiUrl"));
+                        if (map.containsKey("anthropicApiUrl")) settingsAnthropicUrlField.setText((String) map.get("anthropicApiUrl"));
+                        if (map.containsKey("selectedAiProvider")) settingsAiProviderCombo.setSelectedItem(map.get("selectedAiProvider"));
+                    }
+                } else {
+                    String[] lines = content.split("\n");
+                    for (String line : lines) {
+                        int eq = line.indexOf('=');
+                        if (eq != -1) {
+                            String key = line.substring(0, eq).trim().toUpperCase();
+                            String val = line.substring(eq + 1).trim();
+                            if (val.startsWith("\"") && val.endsWith("\"")) val = val.substring(1, val.length() - 1);
+                            if (val.startsWith("'") && val.endsWith("'")) val = val.substring(1, val.length() - 1);
+                            
+                            switch (key) {
+                                case "GEMINI_API_KEY": settingsGeminiKeyField.setText(val); break;
+                                case "OPENAI_API_KEY": settingsOpenaiKeyField.setText(val); break;
+                                case "ANTHROPIC_API_KEY": settingsAnthropicKeyField.setText(val); break;
+                                case "GEMINI_API_URL": settingsGeminiUrlField.setText(val); break;
+                                case "OPENAI_API_URL": settingsOpenaiUrlField.setText(val); break;
+                                case "ANTHROPIC_API_URL": settingsAnthropicUrlField.setText(val); break;
+                                case "SELECTED_AI_PROVIDER": settingsAiProviderCombo.setSelectedItem(val); break;
+                            }
+                        }
+                    }
+                }
+                JOptionPane.showMessageDialog(parent, "API configuration imported successfully!", "Import Success", JOptionPane.INFORMATION_MESSAGE);
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(parent, "Failed to import config file: " + e.getMessage(), "Import Error", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    private static void saveAiSettings(JPanel parent) {
+        BookrData.getInstance().selectedAiProvider = (String) settingsAiProviderCombo.getSelectedItem();
+        BookrData.getInstance().geminiApiKey = new String(settingsGeminiKeyField.getPassword()).trim();
+        BookrData.getInstance().openaiApiKey = new String(settingsOpenaiKeyField.getPassword()).trim();
+        BookrData.getInstance().anthropicApiKey = new String(settingsAnthropicKeyField.getPassword()).trim();
+        BookrData.getInstance().geminiApiUrl = settingsGeminiUrlField.getText().trim();
+        BookrData.getInstance().openaiApiUrl = settingsOpenaiUrlField.getText().trim();
+        BookrData.getInstance().anthropicApiUrl = settingsAnthropicUrlField.getText().trim();
+        BookrData.getInstance().useProcessingService = settingsUseProcessingServiceCheck.isSelected();
+        BookrData.getInstance().processingServiceUrl = settingsProcessingServiceUrlField.getText().trim();
+    }
+
+    private static JPanel createNotifSettingsSub() {
+        JPanel panel = BookrUi.cardPanel();
+        panel.setLayout(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0; gbc.gridy = 0; gbc.fill = GridBagConstraints.HORIZONTAL; gbc.weightx = 1.0; gbc.insets = new Insets(0, 0, 15, 0);
+
+        panel.add(BookrUi.label("Notification Alerts Preferences", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT), gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        settingsNotifProcessingCheck = new JCheckBox("Enable textbook extraction completed alerts");
+        settingsNotifProcessingCheck.setFont(BookrUi.FONT_BODY);
+        settingsNotifProcessingCheck.setBackground(Color.WHITE);
+        settingsNotifProcessingCheck.setSelected(true);
+        panel.add(settingsNotifProcessingCheck, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        settingsNotifAiActivityCheck = new JCheckBox("Enable AI response generation logs alerts");
+        settingsNotifAiActivityCheck.setFont(BookrUi.FONT_BODY);
+        settingsNotifAiActivityCheck.setBackground(Color.WHITE);
+        settingsNotifAiActivityCheck.setSelected(true);
+        panel.add(settingsNotifAiActivityCheck, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        settingsNotifRemindersCheck = new JCheckBox("Enable daily study sessions reminders");
+        settingsNotifRemindersCheck.setFont(BookrUi.FONT_BODY);
+        settingsNotifRemindersCheck.setBackground(Color.WHITE);
+        settingsNotifRemindersCheck.setSelected(true);
+        panel.add(settingsNotifRemindersCheck, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 15, 0);
+        settingsNotifSystemCheck = new JCheckBox("Enable telemetry cache warnings & system alerts");
+        settingsNotifSystemCheck.setFont(BookrUi.FONT_BODY);
+        settingsNotifSystemCheck.setBackground(Color.WHITE);
+        settingsNotifSystemCheck.setSelected(true);
+        panel.add(settingsNotifSystemCheck, gbc);
+
+        return panel;
+    }
+
+    private static void saveNotifSettings() {}
+
+    private static JPanel createStorageSettingsSub(JPanel parent) {
+        JPanel panel = BookrUi.cardPanel();
+        panel.setLayout(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0; gbc.gridy = 0; gbc.fill = GridBagConstraints.HORIZONTAL; gbc.weightx = 1.0; gbc.insets = new Insets(0, 0, 15, 0);
+
+        panel.add(BookrUi.label("Storage & Workspace Cache", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT), gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Local Directory Workspace Path", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 15, 0);
+        JPanel pathPanel = new JPanel(new BorderLayout(10, 0));
+        pathPanel.setBackground(Color.WHITE);
+        settingsWorkspacePathField = BookrUi.placeholderField("Workspace Path");
+        settingsWorkspacePathField.setText(System.getProperty("user.home") + "/.bookr/workspace");
+        JButton browseBtn = BookrUi.secondaryButton("Browse...");
+        browseBtn.addActionListener(e -> {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+            if (chooser.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION) {
+                settingsWorkspacePathField.setText(chooser.getSelectedFile().getAbsolutePath());
+            }
+        });
+        pathPanel.add(settingsWorkspacePathField, BorderLayout.CENTER);
+        pathPanel.add(browseBtn, BorderLayout.EAST);
+        panel.add(pathPanel, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Cache Resource Utilization", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 15, 0);
+        JPanel progressPanel = new JPanel(new BorderLayout(10, 0));
+        progressPanel.setBackground(Color.WHITE);
+        JProgressBar cacheBar = BookrUi.progressBar(0.06);
+        JLabel cacheLbl = BookrUi.label("120 MB / 2.0 GB", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        progressPanel.add(cacheBar, BorderLayout.CENTER);
+        progressPanel.add(cacheLbl, BorderLayout.EAST);
+        panel.add(progressPanel, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(10, 0, 0, 0);
+        JPanel storageBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        storageBtns.setBackground(Color.WHITE);
+        JButton clearBtn = BookrUi.dangerButton("Clear Cache");
+        clearBtn.addActionListener(e -> {
+            int opt = JOptionPane.showConfirmDialog(parent, "Are you sure you want to clear your local caching? This will delete processed index matrices and require reprocessing your books.", "Clear Cache", JOptionPane.YES_NO_OPTION);
+            if (opt == JOptionPane.YES_OPTION) {
+                JOptionPane.showMessageDialog(parent, "Local cache cleared successfully!", "Cache Cleared", JOptionPane.INFORMATION_MESSAGE);
+                cacheBar.setValue(0);
+                cacheLbl.setText("0 MB / 2.0 GB");
+            }
+        });
+        JButton backupBtn = BookrUi.secondaryButton("Backup Study History");
+        backupBtn.addActionListener(e -> {
+            JOptionPane.showMessageDialog(parent, "Backup study_history_backup.json saved to desktop!", "Backup Complete", JOptionPane.INFORMATION_MESSAGE);
+        });
+        storageBtns.add(clearBtn);
+        storageBtns.add(Box.createHorizontalStrut(12));
+        storageBtns.add(backupBtn);
+        panel.add(storageBtns, gbc);
+
+        return panel;
+    }
+
+    private static void saveStorageSettings(JPanel parent) {}
+
+    private static JPanel createPrivacySettingsSub() {
+        JPanel panel = BookrUi.cardPanel();
+        panel.setLayout(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0; gbc.gridy = 0; gbc.fill = GridBagConstraints.HORIZONTAL; gbc.weightx = 1.0; gbc.insets = new Insets(0, 0, 15, 0);
+
+        panel.add(BookrUi.label("Privacy & Local Security", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT), gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Password Recovery Security Answer", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 15, 0);
+        settingsRecoveryAnswerField = new JTextField();
+        settingsRecoveryAnswerField.setFont(BookrUi.FONT_BODY);
+        var curUser = BookrData.getInstance().getCurrentUser();
+        settingsRecoveryAnswerField.setText(curUser != null ? curUser.securityAnswer : "");
+        panel.add(settingsRecoveryAnswerField, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 15, 0);
+        JCheckBox localEncryptionCheck = new JCheckBox("Encrypt the local sqlite database backups file");
+        localEncryptionCheck.setFont(BookrUi.FONT_BODY);
+        localEncryptionCheck.setBackground(Color.WHITE);
+        localEncryptionCheck.setSelected(true);
+        panel.add(localEncryptionCheck, gbc);
+
+        return panel;
+    }
+
+    private static void savePrivacySettings() {
+        var curUser = BookrData.getInstance().getCurrentUser();
+        if (curUser != null) {
+            curUser.securityAnswer = settingsRecoveryAnswerField.getText().trim();
+        }
+    }
+
+    private static JPanel createAccountSettingsSub() {
+        JPanel panel = BookrUi.cardPanel();
+        panel.setLayout(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0; gbc.gridy = 0; gbc.fill = GridBagConstraints.HORIZONTAL; gbc.weightx = 1.0; gbc.insets = new Insets(0, 0, 15, 0);
+
+        panel.add(BookrUi.label("Account Profiles Settings", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT), gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Profile Full Name", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 15, 0);
+        settingsProfileNameField = new JTextField();
+        settingsProfileNameField.setFont(BookrUi.FONT_BODY);
+        var curUser = BookrData.getInstance().getCurrentUser();
+        settingsProfileNameField.setText(curUser != null ? curUser.fullName : "");
+        panel.add(settingsProfileNameField, gbc);
+
+        gbc.gridy++; gbc.insets = new Insets(5, 0, 5, 0);
+        panel.add(BookrUi.label("Registered Username (Read Only)", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), gbc);
+        gbc.gridy++; gbc.insets = new Insets(0, 0, 15, 0);
+        settingsProfileUserField = new JTextField();
+        settingsProfileUserField.setFont(BookrUi.FONT_BODY);
+        settingsProfileUserField.setEditable(false);
+        settingsProfileUserField.setText(curUser != null ? curUser.username : "");
+        panel.add(settingsProfileUserField, gbc);
+
+        return panel;
+    }
+
+    private static void saveAccountSettings() {
+        var curUser = BookrData.getInstance().getCurrentUser();
+        if (curUser != null) {
+            curUser.fullName = settingsProfileNameField.getText().trim();
+        }
+    }
+
+    private static JPanel emptyStates() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // Center card with GridBagLayout to center the empty state illustration and text
+        JPanel container = new JPanel(new GridBagLayout());
+        container.setBackground(BookrUi.COLOR_BG);
+
+        JPanel mainCard = BookrUi.cardPanel();
+        mainCard.setLayout(new GridBagLayout());
+        mainCard.setPreferredSize(new Dimension(600, 500));
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.anchor = GridBagConstraints.CENTER;
+        gbc.insets = new Insets(10, 10, 15, 10);
+
+        // Custom drawn book cover with dotted line and plus sign
+        JPanel drawingPanel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                int w = getWidth();
+                int h = getHeight();
+
+                // Clear background
+                g2.setColor(Color.WHITE);
+                g2.fillRect(0, 0, w, h);
+
+                // Dotted book outline
+                int bW = 110;
+                int bH = 150;
+                int bX = (w - bW) / 2;
+                int bY = (h - bH) / 2;
+
+                g2.setColor(BookrUi.COLOR_MUTED);
+                g2.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 0, new float[]{6, 6}, 0));
+                g2.drawRoundRect(bX, bY, bW, bH, 14, 14);
+
+                // Central Plus Sign
+                g2.setColor(BookrUi.COLOR_PRIMARY);
+                g2.setStroke(new BasicStroke(4));
+                int pSize = 24;
+                int pX = w / 2;
+                int pY = h / 2;
+                g2.drawLine(pX - pSize/2, pY, pX + pSize/2, pY);
+                g2.drawLine(pX, pY - pSize/2, pX, pY + pSize/2);
+
+                g2.dispose();
+            }
+        };
+        drawingPanel.setPreferredSize(new Dimension(200, 200));
+        mainCard.add(drawingPanel, gbc);
+
+        gbc.gridy++;
+        JLabel emptyTitle = BookrUi.label("No Textbooks Uploaded Yet", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        emptyTitle.setHorizontalAlignment(SwingConstants.CENTER);
+        mainCard.add(emptyTitle, gbc);
+
+        gbc.gridy++;
+        gbc.insets = new Insets(0, 24, 20, 24);
+        JLabel emptySub = BookrUi.label("<html><center>Welcome to Bookr! Get started by uploading your first PDF textbook. Bookr will extract your chapters, build a searchable index, and train a local AI tutor for you.</center></html>", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+        emptySub.setHorizontalAlignment(SwingConstants.CENTER);
+        mainCard.add(emptySub, gbc);
+
+        gbc.gridy++;
+        gbc.insets = new Insets(10, 10, 10, 10);
+        JButton uploadBtn = BookrUi.primaryButton("Upload Your First Textbook");
+        uploadBtn.addActionListener(e -> {
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(7); // Go to Upload screen
+            }
+        });
+        mainCard.add(uploadBtn, gbc);
+
+        gbc.gridy++;
+        JButton sampleBtn = BookrUi.secondaryButton("Load Sample PDF Book");
+        sampleBtn.addActionListener(e -> {
+            JOptionPane.showMessageDialog(content, "Sample Textbook loaded into local database successfully!", "Sample Book Loaded", JOptionPane.INFORMATION_MESSAGE);
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(6); // Switch to Dashboard
+            }
+        });
+        mainCard.add(sampleBtn, gbc);
+
+        container.add(mainCard);
+        content.add(container, BorderLayout.CENTER);
+
+        return BookrUi.createShell("No Textbooks Yet", "Dashboard", content);
+    }
+
+    private static JPanel recentBooks() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // Toolbar
+        JPanel toolbar = new JPanel(new BorderLayout());
+        toolbar.setBackground(BookrUi.COLOR_BG);
+        JLabel titleLabel = BookrUi.label("Recent Books", BookrUi.FONT_SCREEN_TITLE, BookrUi.COLOR_TEXT);
+        toolbar.add(titleLabel, BorderLayout.WEST);
+
+        JButton clearBtn = BookrUi.secondaryButton("Clear Recents List");
+        toolbar.add(clearBtn, BorderLayout.EAST);
+        content.add(toolbar, BorderLayout.NORTH);
+
+        // List container of recent books
+        JPanel listPanel = new JPanel();
+        listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
+        listPanel.setBackground(BookrUi.COLOR_BG);
+
+        JScrollPane scrollPane = new JScrollPane(listPanel);
+        scrollPane.setBorder(null);
+        content.add(scrollPane, BorderLayout.CENTER);
+
+        // Lifecycle controls to update content dynamically
+        content.addAncestorListener(new AncestorListener() {
+            @Override
+            public void ancestorAdded(AncestorEvent event) {
+                var data = BookrData.getInstance();
+                data.load();
+                listPanel.removeAll();
+                
+                if (data.books.isEmpty()) {
+                    JPanel emptyPanel = new JPanel(new GridBagLayout());
+                    emptyPanel.setBackground(BookrUi.COLOR_BG);
+                    JLabel emptyLabel = BookrUi.label("No recent books. Go to Dashboard to upload a textbook.", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+                    emptyPanel.add(emptyLabel);
+                    listPanel.add(emptyPanel);
+                } else {
+                    for (var book : data.books) {
+                        listPanel.add(createRecentBookCard(listPanel, book));
+                        listPanel.add(Box.createVerticalStrut(15));
+                    }
+                }
+                listPanel.revalidate();
+                listPanel.repaint();
+            }
+            @Override
+            public void ancestorRemoved(AncestorEvent event) {}
+            @Override
+            public void ancestorMoved(AncestorEvent event) {}
+        });
+
+        clearBtn.addActionListener(e -> {
+            int opt = JOptionPane.showConfirmDialog(content, "Are you sure you want to clear all textbooks from database?", "Clear Textbooks", JOptionPane.YES_NO_OPTION);
+            if (opt == JOptionPane.YES_OPTION) {
+                var data = BookrData.getInstance();
+                data.books.clear();
+                data.save();
+                listPanel.removeAll();
+                JPanel emptyPanel = new JPanel(new GridBagLayout());
+                emptyPanel.setBackground(BookrUi.COLOR_BG);
+                JLabel emptyLabel = BookrUi.label("No recent books. Go to Dashboard to upload a textbook.", BookrUi.FONT_BODY, BookrUi.COLOR_MUTED);
+                emptyPanel.add(emptyLabel);
+                listPanel.add(emptyPanel);
+                listPanel.revalidate();
+                listPanel.repaint();
+            }
+        });
+
+        return BookrUi.createShell("Recent Books", "Recent Books", content);
+    }
+
+    private static JPanel createRecentBookCard(JPanel listPanel, BookrData.Book book) {
+        JPanel card = BookrUi.cardPanel();
+        card.setLayout(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weightx = 1.0;
+        gbc.weighty = 1.0;
+
+        JPanel detailsRow = new JPanel(new BorderLayout(20, 0));
+        detailsRow.setOpaque(false);
+
+        // Left: Book Cover
+        JPanel cover = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Color coverColor = Color.decode(book.coverColorHex != null ? book.coverColorHex : "#DBEAFE");
+                g2.setColor(coverColor);
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+                g2.setColor(BookrUi.COLOR_BORDER);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+                g2.dispose();
+            }
+        };
+        cover.setPreferredSize(new Dimension(64, 86));
+        detailsRow.add(cover, BorderLayout.WEST);
+
+        // Center: Book info
+        JPanel infoPanel = new JPanel(new GridLayout(3, 1, 0, 4));
+        infoPanel.setOpaque(false);
+        JLabel nameLabel = BookrUi.label(book.title, BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        
+        String pagesInfo = "Page " + book.lastOpenedPage + " of " + book.pageCount;
+        JLabel subjLabel = BookrUi.label(pagesInfo + " — Opened " + book.lastOpened + " | " + String.format("%d%% read progress", (int)(book.progress * 100)), BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+        
+        // Progress panel inside info
+        JPanel barPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        barPanel.setOpaque(false);
+        JProgressBar bar = BookrUi.progressBar(book.progress);
+        bar.setPreferredSize(new Dimension(240, 8));
+        barPanel.add(bar);
+
+        infoPanel.add(nameLabel);
+        infoPanel.add(subjLabel);
+        infoPanel.add(barPanel);
+        detailsRow.add(infoPanel, BorderLayout.CENTER);
+
+        // Right: Book stats & Actions
+        JPanel actionsPanel = new JPanel(new GridBagLayout());
+        actionsPanel.setOpaque(false);
+        GridBagConstraints aG = new GridBagConstraints();
+        aG.gridx = 0;
+        aG.gridy = 0;
+        aG.anchor = GridBagConstraints.EAST;
+        aG.insets = new Insets(0, 0, 6, 0);
+
+        // Mini stats labels row (we can simulate stats based on the book id or title hash)
+        int numNotes = Math.abs(book.title.hashCode() % 15) + 2;
+        int numHighlights = Math.abs(book.title.hashCode() % 50) + 10;
+        int numQuizzes = Math.abs(book.title.hashCode() % 4);
+        JPanel miniStats = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        miniStats.setOpaque(false);
+        miniStats.add(BookrUi.label(numNotes + " Notes", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED));
+        miniStats.add(BookrUi.label(numHighlights + " Highlights", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED));
+        miniStats.add(BookrUi.label(numQuizzes + " Quizzes", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED));
+        actionsPanel.add(miniStats, aG);
+
+        aG.gridy++;
+        aG.insets = new Insets(4, 0, 0, 0);
+        JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        btns.setOpaque(false);
+        JButton continueBtn = BookrUi.primaryButton("Continue Study");
+        continueBtn.addActionListener(e -> {
+            BookrData.getInstance().setCurrentBook(book);
+            if (BookrPrototypeApp.getInstance() != null) {
+                BookrPrototypeApp.getInstance().selectScreen(10); // Go to Book Details
+            }
+        });
+        JButton deleteBtn = BookrUi.secondaryButton("Delete");
+        deleteBtn.addActionListener(e -> {
+            int opt = JOptionPane.showConfirmDialog(card, "Are you sure you want to delete this book?", "Delete Book", JOptionPane.YES_NO_OPTION);
+            if (opt == JOptionPane.YES_OPTION) {
+                var data = BookrData.getInstance();
+                data.books.remove(book);
+                data.save();
+                listPanel.remove(card);
+                listPanel.revalidate();
+                listPanel.repaint();
+            }
+        });
+        btns.add(deleteBtn);
+        btns.add(continueBtn);
+        actionsPanel.add(btns, aG);
+
+        detailsRow.add(actionsPanel, BorderLayout.EAST);
+        card.add(detailsRow, gbc);
+
+        return card;
+    }
+
+    private static JPanel dropdownMenuDemo() {
+        JPanel content = new JPanel(new BorderLayout(24, 24));
+        content.setBackground(BookrUi.COLOR_BG);
+        content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+
+        // Create a JLayeredPane to handle the overlay card
+        JLayeredPane layeredPane = new JLayeredPane();
+        layeredPane.setLayout(null);
+
+        // Underlying mockup Dashboard content
+        JPanel mockDashboard = new JPanel(new BorderLayout(20, 20));
+        mockDashboard.setBackground(BookrUi.COLOR_BG);
+
+        // Mock dashboard top bar
+        JPanel mockTopBar = new JPanel(new BorderLayout());
+        mockTopBar.setBackground(Color.WHITE);
+        mockTopBar.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(BookrUi.COLOR_BORDER, 1),
+            BorderFactory.createEmptyBorder(10, 15, 10, 15)
+        ));
+        mockTopBar.add(BookrUi.label("Dashboard Mockup", BookrUi.FONT_SECTION_TITLE, BookrUi.COLOR_TEXT), BorderLayout.WEST);
+        mockTopBar.add(BookrUi.label("Click profile avatar in top right to simulate toggling", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED), BorderLayout.CENTER);
+        
+        JPanel mockAvatarRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        mockAvatarRow.setOpaque(false);
+        JPanel mockAvatar = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(219, 238, 254));
+                g2.fillOval(0, 0, getWidth() - 1, getHeight() - 1);
+                g2.dispose();
+            }
+        };
+        mockAvatar.setPreferredSize(new Dimension(32, 32));
+        mockAvatarRow.add(mockAvatar);
+        mockAvatarRow.add(BookrUi.label("Student", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT));
+        mockTopBar.add(mockAvatarRow, BorderLayout.EAST);
+        mockDashboard.add(mockTopBar, BorderLayout.NORTH);
+
+        // Mock dashboard center cards
+        JPanel mockCardsPanel = new JPanel(new GridLayout(1, 3, 16, 0));
+        mockCardsPanel.setBackground(BookrUi.COLOR_BG);
+        for (int i = 0; i < 3; i++) {
+            JPanel card = BookrUi.cardPanel();
+            card.setLayout(new BorderLayout(0, 10));
+            card.add(BookrUi.label("Dashboard Module " + (i + 1), BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT), BorderLayout.NORTH);
+            card.add(BookrUi.label("<html>This is a sample panel in the underlying dashboard layout to demonstrate visual depth behind the dropdown menu.</html>", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED), BorderLayout.CENTER);
+            mockCardsPanel.add(card);
+        }
+        mockDashboard.add(mockCardsPanel, BorderLayout.CENTER);
+        
+        layeredPane.add(mockDashboard, JLayeredPane.DEFAULT_LAYER);
+
+        // Overlay Dropdown Menu Card
+        JPanel dropdownCard = BookrUi.cardPanel();
+        dropdownCard.setLayout(new GridBagLayout());
+        dropdownCard.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(BookrUi.COLOR_PRIMARY, 2, true),
+            BorderFactory.createEmptyBorder(12, 12, 12, 12)
+        ));
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(0, 0, 4, 0);
+
+        // User email details
+        JLabel userLbl = BookrUi.label("Student User", BookrUi.FONT_BODY_BOLD, BookrUi.COLOR_TEXT);
+        dropdownCard.add(userLbl, gbc);
+
+        gbc.gridy++;
+        gbc.insets = new Insets(0, 0, 8, 0);
+        JLabel emailLbl = BookrUi.label("student@bookr.edu", BookrUi.FONT_SMALL, BookrUi.COLOR_MUTED);
+        dropdownCard.add(emailLbl, gbc);
+
+        // Separator
+        gbc.gridy++;
+        gbc.insets = new Insets(4, 0, 8, 0);
+        dropdownCard.add(new JSeparator(SwingConstants.HORIZONTAL), gbc);
+
+        // Dropdown actions
+        String[] actions = {"Profile Settings", "General Settings", "Recent Books", "Log Out"};
+        int[] actionTargets = {5, 25, 28, 2};
+
+        for (int i = 0; i < actions.length; i++) {
+            final int index = i;
+            gbc.gridy++;
+            gbc.insets = new Insets(2, 0, 2, 0);
+            
+            JPanel actionRow = new JPanel(new BorderLayout());
+            actionRow.setBackground(Color.WHITE);
+            actionRow.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            actionRow.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+            
+            JLabel actLbl = BookrUi.label(actions[i], BookrUi.FONT_BODY, BookrUi.COLOR_TEXT);
+            actionRow.add(actLbl, BorderLayout.WEST);
+
+            actionRow.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent e) {
+                    if (BookrPrototypeApp.getInstance() != null) {
+                        BookrPrototypeApp.getInstance().selectScreen(actionTargets[index]);
+                    }
+                }
+                @Override
+                public void mouseEntered(java.awt.event.MouseEvent e) {
+                    actionRow.setBackground(BookrUi.COLOR_SOFT_PANEL);
+                    actLbl.setForeground(BookrUi.COLOR_PRIMARY);
+                }
+                @Override
+                public void mouseExited(java.awt.event.MouseEvent e) {
+                    actionRow.setBackground(Color.WHITE);
+                    actLbl.setForeground(BookrUi.COLOR_TEXT);
+                }
+            });
+
+            dropdownCard.add(actionRow, gbc);
+        }
+
+        // Close demo button
+        gbc.gridy++;
+        gbc.insets = new Insets(10, 0, 0, 0);
+        JLabel closeLink = new JLabel("Close Dropdown");
+        closeLink.setFont(BookrUi.FONT_BODY_BOLD);
+        closeLink.setForeground(BookrUi.COLOR_DANGER);
+        closeLink.setHorizontalAlignment(SwingConstants.CENTER);
+        closeLink.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        closeLink.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (BookrPrototypeApp.getInstance() != null) {
+                    BookrPrototypeApp.getInstance().selectScreen(6); // Go to Dashboard
+                }
+            }
+        });
+        dropdownCard.add(closeLink, gbc);
+
+        layeredPane.add(dropdownCard, JLayeredPane.POPUP_LAYER);
+
+        // Layout bounds handling
+        layeredPane.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                int w = layeredPane.getWidth();
+                int h = layeredPane.getHeight();
+                mockDashboard.setBounds(0, 0, w, h);
+
+                // Anchored to the top-right corner
+                int cardW = 220;
+                int cardH = 260;
+                int cardX = w - cardW - 24;
+                int cardY = 56; // push below mockup top bar
+                dropdownCard.setBounds(cardX, cardY, cardW, cardH);
+            }
+        });
+
+        content.add(layeredPane, BorderLayout.CENTER);
+
+        return BookrUi.createShell("Dropdown Menu Demo", "Dashboard", content);
+    }
+
+    private interface interfaceSelectedVisual {
+        void setSelectedIndex(int idx);
+    }
+
+    // AI Study Feature Helpers
+    private static void addChatMessage(JPanel container, JScrollPane scrollPane, String sender, String message, boolean isUser) {
+        JPanel rowWrapper = new JPanel(new BorderLayout());
+        rowWrapper.setOpaque(false);
+        
+        JPanel bubble = new JPanel(new BorderLayout());
+        bubble.setBackground(isUser ? new Color(232, 241, 255) : BookrUi.COLOR_SOFT_PANEL);
+        bubble.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(isUser ? BookrUi.COLOR_PRIMARY : BookrUi.COLOR_BORDER, 1, true),
+            BorderFactory.createEmptyBorder(10, 14, 10, 14)
+        ));
+        
+        String formattedText = "<html><b>" + sender + ":</b><br>" + message.replace("\n", "<br>") + "</html>";
+        JLabel textLbl = BookrUi.label(formattedText, BookrUi.FONT_BODY, BookrUi.COLOR_TEXT);
+        bubble.add(textLbl, BorderLayout.CENTER);
+        
+        rowWrapper.add(bubble, isUser ? BorderLayout.EAST : BorderLayout.WEST);
+        container.add(rowWrapper);
+        container.add(Box.createVerticalStrut(10));
+        
+        container.revalidate();
+        container.repaint();
+        
+        SwingUtilities.invokeLater(() -> {
+            var bar = scrollPane.getVerticalScrollBar();
+            bar.setValue(bar.getMaximum());
+        });
+    }
+
+    private static boolean isCloudAiConfigured() {
+        String provider = BookrData.getInstance().selectedAiProvider;
+        if ("OpenAI".equalsIgnoreCase(provider)) {
+            String key = BookrData.getInstance().openaiApiKey;
+            return key != null && !key.trim().isEmpty();
+        } else if ("Anthropic".equalsIgnoreCase(provider) || "Claude".equalsIgnoreCase(provider)) {
+            String key = BookrData.getInstance().anthropicApiKey;
+            return key != null && !key.trim().isEmpty();
+        } else {
+            String key = BookrData.getInstance().geminiApiKey;
+            return key != null && !key.trim().isEmpty();
+        }
+    }
+
+    private static String callAi(String prompt) {
+        String provider = BookrData.getInstance().selectedAiProvider;
+        if ("OpenAI".equalsIgnoreCase(provider)) {
+            return callOpenAi(prompt);
+        } else if ("Anthropic".equalsIgnoreCase(provider) || "Claude".equalsIgnoreCase(provider)) {
+            return callAnthropic(prompt);
+        } else {
+            return callGemini(prompt);
+        }
+    }
+
+    private static String callOpenAi(String prompt) {
+        String apiKey = BookrData.getInstance().openaiApiKey;
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            return getSimulatedFallback(prompt);
+        }
+        try {
+            String baseUrl = BookrData.getInstance().openaiApiUrl;
+            if (baseUrl == null || baseUrl.trim().isEmpty()) baseUrl = "https://api.openai.com";
+            String url = baseUrl + "/v1/chat/completions";
+            var messages = new java.util.ArrayList<java.util.Map<String, Object>>();
+            messages.add(java.util.Map.of("role", "user", "content", prompt));
+            var requestBodyMap = java.util.Map.of(
+                "model", "gpt-4o-mini",
+                "messages", messages,
+                "temperature", 0.3
+            );
+            String requestBody = new com.google.gson.Gson().toJson(requestBodyMap);
+            java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create(url))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + apiKey)
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(requestBody, java.nio.charset.StandardCharsets.UTF_8))
+                .build();
+            java.net.http.HttpResponse<String> response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) {
+                String json = response.body();
+                var responseMap = new com.google.gson.Gson().fromJson(json, java.util.Map.class);
+                var choices = (java.util.List<?>) responseMap.get("choices");
+                if (choices != null && !choices.isEmpty()) {
+                    var choice = (java.util.Map<?, ?>) choices.get(0);
+                    var message = (java.util.Map<?, ?>) choice.get("message");
+                    if (message != null) {
+                        String text = (String) message.get("content");
+                        if (text != null) return text;
+                    }
+                }
+                return "Error: Could not extract text from OpenAI response:\n" + json;
+            } else {
+                return "Error: OpenAI API responded with status " + response.statusCode() + ":\n" + response.body() + "\n\n[Falling back to Simulation]\n\n" + getSimulatedFallback(prompt);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "Error: Failed to communicate with OpenAI API (" + e.getMessage() + ").\n\n[Falling back to Simulation]\n\n" + getSimulatedFallback(prompt);
+        }
+    }
+
+    private static String callAnthropic(String prompt) {
+        String apiKey = BookrData.getInstance().anthropicApiKey;
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            return getSimulatedFallback(prompt);
+        }
+        try {
+            String baseUrl = BookrData.getInstance().anthropicApiUrl;
+            if (baseUrl == null || baseUrl.trim().isEmpty()) baseUrl = "https://api.anthropic.com";
+            String url = baseUrl + "/v1/messages";
+            var messages = new java.util.ArrayList<java.util.Map<String, Object>>();
+            messages.add(java.util.Map.of("role", "user", "content", prompt));
+            var requestBodyMap = java.util.Map.of(
+                "model", "claude-3-5-sonnet-20241022",
+                "max_tokens", 4000,
+                "messages", messages,
+                "temperature", 0.3
+            );
+            String requestBody = new com.google.gson.Gson().toJson(requestBodyMap);
+            java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create(url))
+                .header("Content-Type", "application/json")
+                .header("x-api-key", apiKey)
+                .header("anthropic-version", "2023-06-01")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(requestBody, java.nio.charset.StandardCharsets.UTF_8))
+                .build();
+            java.net.http.HttpResponse<String> response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) {
+                String json = response.body();
+                var responseMap = new com.google.gson.Gson().fromJson(json, java.util.Map.class);
+                var contentList = (java.util.List<?>) responseMap.get("content");
+                if (contentList != null && !contentList.isEmpty()) {
+                    var contentObj = (java.util.Map<?, ?>) contentList.get(0);
+                    String text = (String) contentObj.get("text");
+                    if (text != null) return text;
+                }
+                return "Error: Could not extract text from Anthropic response:\n" + json;
+            } else {
+                return "Error: Anthropic API responded with status " + response.statusCode() + ":\n" + response.body() + "\n\n[Falling back to Simulation]\n\n" + getSimulatedFallback(prompt);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "Error: Failed to communicate with Anthropic API (" + e.getMessage() + ").\n\n[Falling back to Simulation]\n\n" + getSimulatedFallback(prompt);
+        }
+    }
+
+    private static String callGemini(String prompt) {
+        String apiKey = BookrData.getInstance().geminiApiKey;
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            return getSimulatedFallback(prompt);
+        }
+        try {
+            String baseUrl = BookrData.getInstance().geminiApiUrl;
+            if (baseUrl == null || baseUrl.trim().isEmpty()) baseUrl = "https://generativelanguage.googleapis.com";
+            String url = baseUrl + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey;
+            
+            var contentsObj = new java.util.ArrayList<java.util.Map<String, Object>>();
+            var partsObj = new java.util.ArrayList<java.util.Map<String, Object>>();
+            partsObj.add(java.util.Map.of("text", prompt));
+            contentsObj.add(java.util.Map.of("parts", partsObj));
+            var requestBodyMap = java.util.Map.of("contents", contentsObj);
+            
+            String requestBody = new com.google.gson.Gson().toJson(requestBodyMap);
+            
+            java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create(url))
+                .header("Content-Type", "application/json")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(requestBody, java.nio.charset.StandardCharsets.UTF_8))
+                .build();
+                
+            java.net.http.HttpResponse<String> response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) {
+                String json = response.body();
+                var responseMap = new com.google.gson.Gson().fromJson(json, java.util.Map.class);
+                var candidates = (java.util.List<?>) responseMap.get("candidates");
+                if (candidates != null && !candidates.isEmpty()) {
+                    var candidate = (java.util.Map<?, ?>) candidates.get(0);
+                    var content = (java.util.Map<?, ?>) candidate.get("content");
+                    if (content != null) {
+                        var parts = (java.util.List<?>) content.get("parts");
+                        if (parts != null && !parts.isEmpty()) {
+                            var part = (java.util.Map<?, ?>) parts.get(0);
+                            String text = (String) part.get("text");
+                            if (text != null) {
+                                return text;
+                            }
+                        }
+                    }
+                }
+                return "Error: Could not extract text from Gemini response:\n" + json;
+            } else {
+                return "Error: Gemini API responded with status " + response.statusCode() + ":\n" + response.body() + "\n\n[Falling back to Simulation]\n\n" + getSimulatedFallback(prompt);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "Error: Failed to communicate with Gemini API (" + e.getMessage() + ").\n\n[Falling back to Simulation]\n\n" + getSimulatedFallback(prompt);
+        }
+    }
+
+    private static String getSimulatedFallback(String prompt) {
+        String lower = prompt.toLowerCase();
+        if (lower.contains("hash") || lower.contains("collision") || lower.contains("load factor")) {
+            return "# Hash Tables & Collision Resolution\n\n"
+                 + "A **Hash Table** is a data structure that maps keys to values using a *hash function* to compute an index into an array of buckets.\n\n"
+                 + "## Key Concepts\n"
+                 + "* **Hash Function:** Maps a key to an integer index. Ideally, it distributes keys uniformly.\n"
+                 + "* **Collision:** Occurs when two different keys hash to the same index.\n"
+                 + "* **Load Factor (\\(\\lambda\\)):** Defined as \\(\\lambda = n / m\\) where \\(n\\) is the number of occupied slots and \\(m\\) is the table size. It determines when to resize.\n\n"
+                 + "### Collision Resolution Strategies\n"
+                 + "1. **Chaining:** Each bucket contains a linked list of entries that hash to the same index.\n"
+                 + "2. **Open Addressing:** Finds another open slot using techniques like:\n"
+                 + "   * *Linear Probing:* \\(h(k, i) = (h'(k) + i) \\bmod m\\)\n"
+                 + "   * *Quadratic Probing:* \\(h(k, i) = (h'(k) + c_1 i + c_2 i^2) \\bmod m\\)\n"
+                 + "   * *Double Hashing:* \\(h(k, i) = (h_1(k) + i \\cdot h_2(k)) \\bmod m\\)\n\n"
+                 + "> **Tip:** Keep the load factor below 0.75 for chaining, and below 0.5 for open addressing to maintain average \\(O(1)\\) time complexity.";
+        } else if (lower.contains("tree") || lower.contains("binary") || lower.contains("bst") || lower.contains("avl")) {
+            return "# Binary Search Trees & Balanced Trees\n\n"
+                 + "A **Binary Search Tree (BST)** is a node-based binary tree data structure where each node has at most two children.\n\n"
+                 + "## BST Property\n"
+                 + "For any node \\(N\\):\n"
+                 + "* All keys in the left subtree of \\(N\\) are less than \\(N\\)'s key.\n"
+                 + "* All keys in the right subtree of \\(N\\) are greater than \\(N\\)'s key.\n\n"
+                 + "## AVL Trees (Self-Balancing)\n"
+                 + "An **AVL Tree** maintains a balance factor for each node:\n"
+                 + "\\[\\text{Balance Factor} = \\text{height}(\\text{left subtree}) - \\text{height}(\\text{right subtree})\\]\n"
+                 + "The balance factor must be \\(-1\\), \\(0\\), or \\(1\\). If it exceeds this range, rotations (Single or Double) are performed to rebalance the tree.\n\n"
+                 + "### Complexity Table\n"
+                 + "| Operation | Average Complexity | Worst-Case BST | Worst-Case AVL |\n"
+                 + "|---|---|---|---|\n"
+                 + "| Search | \\(O(\\log n)\\) | \\(O(n)\\) | \\(O(\\log n)\\) |\n"
+                 + "| Insertion | \\(O(\\log n)\\) | \\(O(n)\\) | \\(O(\\log n)\\) |\n"
+                 + "| Deletion | \\(O(\\log n)\\) | \\(O(n)\\) | \\(O(\\log n)\\) |";
+        } else if (lower.contains("relation") || lower.contains("function") || lower.contains("discrete")) {
+            return "# Discrete Mathematics: Relations & Functions\n\n"
+                 + "## Relations\n"
+                 + "A **binary relation** \\(R\\) from set \\(A\\) to set \\(B\\) is a subset of the Cartesian product \\(A \\times B\\).\n\n"
+                 + "### Properties of Relations (on set \\(A\\))\n"
+                 + "* **Reflexive:** \\(\\forall a \\in A, (a, a) \\in R\\).\n"
+                 + "* **Symmetric:** \\(\\forall a, b \\in A, (a, b) \\in R \\implies (b, a) \\in R\\).\n"
+                 + "* **Transitive:** \\(\\forall a, b, c \\in A, ((a, b) \\in R \\land (b, c) \\in R) \\implies (a, c) \\in R\\).\n"
+                 + "* **Equivalence Relation:** A relation that is reflexive, symmetric, and transitive.\n\n"
+                 + "## Functions\n"
+                 + "A function \\(f: A \\to B\\) assigns exactly one element of \\(B\\) to each element of \\(A\\).\n\n"
+                 + "* **Injection (One-to-One):** \\(f(a_1) = f(a_2) \\implies a_1 = a_2\\).\n"
+                 + "* **Surjection (Onto):** \\(\\forall b \\in B, \\exists a \\in A\\) such that \\(f(a) = b\\).\n"
+                 + "* **Bijection (One-to-One Correspondence):** Both injective and surjective.";
+        } else if (lower.contains("process") || lower.contains("scheduling") || lower.contains("thread")) {
+            return "# Operating Systems: Process Scheduling\n\n"
+                 + "A **process** is an execution instance of a program. The operating system kernel manages scheduling processes to optimize resource usage.\n\n"
+                 + "## Scheduling Algorithms\n"
+                 + "* **First-Come, First-Served (FCFS):** Non-preemptive scheduling. Simple but suffers from the convoy effect.\n"
+                 + "* **Shortest-Job-First (SJF):** Non-preemptive or preemptive (SRTF). Minimizes average waiting time.\n"
+                 + "* **Round Robin (RR):** Preemptive scheduling with a fixed time quantum. Highly responsive.\n"
+                 + "* **Priority Scheduling:** Allocates CPU based on priority levels. Suffers from starvation (mitigated by aging).\n\n"
+                 + "> [!NOTE]\n"
+                 + "> Context switching between threads is faster than processes because threads share the same virtual address space.";
+        } else {
+            return "# AI Explanation & Summary\n\n"
+                 + "Based on the active reading context of your textbook, here is a breakdown:\n\n"
+                 + "## Core Concept Analysis\n"
+                 + "The textbook content focuses on foundational theories and implementations relevant to the selected topic. Understanding this requires familiarity with key concepts and terminology.\n\n"
+                 + "### Main Takeaways\n"
+                 + "* **Context-driven understanding:** Aligning your study goals with specific chapters and page scopes improves memory retention.\n"
+                 + "* **Term definitions:** Make sure to double check standard academic definitions for any key terms.\n"
+                 + "* **Practical applications:** Attempting practice problems and quiz questions ensures conceptual mastery.";
+        }
+    }
+
+    private static String markdownToHtml(String md) {
+        if (md == null) return "";
+        StringBuilder html = new StringBuilder();
+        html.append("<html><body style='font-family:Sans-Serif; font-size:12px; color:#1E293B; margin:10px;'>");
+        String[] lines = md.split("\n");
+        boolean inList = false;
+        boolean inTable = false;
+        boolean inBlockquote = false;
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (inList && !trimmed.startsWith("* ") && !trimmed.startsWith("- ") && !trimmed.startsWith("• ") && !trimmed.matches("^\\d+\\.\\s.*")) {
+                html.append("</ul>");
+                inList = false;
+            }
+            if (inTable && !trimmed.startsWith("|")) {
+                html.append("</table>");
+                inTable = false;
+            }
+            if (inBlockquote && !trimmed.startsWith(">")) {
+                html.append("</div>");
+                inBlockquote = false;
+            }
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            if (trimmed.startsWith("# ")) {
+                html.append("<h1 style='color:#1E3A8A; margin-top:16px; margin-bottom:8px;'>").append(escapeHtml(trimmed.substring(2))).append("</h1>");
+            } else if (trimmed.startsWith("## ")) {
+                html.append("<h2 style='color:#0F766E; margin-top:14px; margin-bottom:6px;'>").append(escapeHtml(trimmed.substring(3))).append("</h2>");
+            } else if (trimmed.startsWith("### ")) {
+                html.append("<h3 style='color:#0F766E; margin-top:12px; margin-bottom:4px;'>").append(escapeHtml(trimmed.substring(4))).append("</h3>");
+            } else if (trimmed.startsWith(">")) {
+                if (!inBlockquote) {
+                    html.append("<div style='background-color:#F0FDF4; border-left:4px solid #16A34A; padding:10px; margin:10px 0;'>");
+                    inBlockquote = true;
+                }
+                String content = trimmed.substring(1).trim();
+                if (content.startsWith("[!NOTE]")) content = "<b>Note:</b>" + content.substring(7);
+                if (content.startsWith("[!TIP]")) content = "<b>Tip:</b>" + content.substring(6);
+                html.append("<p style='margin:0; font-style:italic;'>").append(processInlineFormatting(content)).append("</p>");
+            } else if (trimmed.startsWith("* ") || trimmed.startsWith("- ") || trimmed.startsWith("• ")) {
+                if (!inList) {
+                    html.append("<ul style='margin-left:15px; padding-left:10px;'>");
+                    inList = true;
+                }
+                String item = trimmed.substring(2).trim();
+                html.append("<li>").append(processInlineFormatting(item)).append("</li>");
+            } else if (trimmed.matches("^\\d+\\.\\s.*")) {
+                if (!inList) {
+                    html.append("<ul style='margin-left:15px; padding-left:10px;'>");
+                    inList = true;
+                }
+                String item = trimmed.replaceFirst("^\\d+\\.\\s*", "").trim();
+                html.append("<li>").append(processInlineFormatting(item)).append("</li>");
+            } else if (trimmed.startsWith("|")) {
+                if (!inTable) {
+                    html.append("<table border='1' style='border-collapse:collapse; width:100%; margin:10px 0; border:1px solid #CBD5E1;'>");
+                    inTable = true;
+                }
+                if (trimmed.contains("---")) {
+                    continue;
+                }
+                html.append("<tr style='background-color:#F8FAFC;'>");
+                String[] cols = trimmed.split("\\|");
+                for (int i = 1; i < cols.length; i++) {
+                    String cell = cols[i].trim();
+                    html.append("<td style='padding:6px; border:1px solid #CBD5E1;'>").append(processInlineFormatting(cell)).append("</td>");
+                }
+                html.append("</tr>");
+            } else {
+                html.append("<p style='margin-top:6px; margin-bottom:6px; line-height:1.4;'>").append(processInlineFormatting(trimmed)).append("</p>");
+            }
+        }
+        if (inList) html.append("</ul>");
+        if (inTable) html.append("</table>");
+        if (inBlockquote) html.append("</div>");
+        html.append("</body></html>");
+        return html.toString();
+    }
+
+    private static String escapeHtml(String text) {
+        if (text == null) return "";
+        return text.replace("&", "&amp;")
+                   .replace("<", "&lt;")
+                   .replace(">", "&gt;")
+                   .replace("\"", "&quot;")
+                   .replace("'", "&#39;");
+    }
+
+    private static String processInlineFormatting(String text) {
+        String escaped = escapeHtml(text);
+        escaped = escaped.replaceAll("\\*\\*(.*?)\\*\\*", "<b>$1</b>");
+        escaped = escaped.replaceAll("\\*(.*?)\\*", "<i>$1</i>");
+        escaped = escaped.replaceAll("` (.*?)`", "<code style='background-color:#F1F5F9; padding:2px 4px; border-radius:3px;'>$1</code>");
+        return escaped;
+    }
+
+    private static String buildAiPrompt(String actionKind, String query, String selectedText) {
+        var book = BookrData.getInstance().getCurrentBook();
+        if (book == null) {
+            return query;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("You are Bookr AI, a helpful, precise study assistant.\n");
+        sb.append("You are tutoring a student on their textbook: \"").append(book.title).append("\".\n");
+        String pageText = "";
+        if (book.filePath != null && !book.filePath.isEmpty()) {
+            java.io.File file = new java.io.File(book.filePath);
+            if (file.exists()) {
+                pageText = getPageText(file, book.lastOpenedPage);
+            }
+        }
+        if (pageText == null || pageText.trim().isEmpty() || pageText.startsWith("Failed") || pageText.startsWith("Invalid") || pageText.startsWith("No text content")) {
+            pageText = getMockBookPage(book.title, book.lastOpenedPage);
+        }
+        sb.append("Current Location: Page ").append(book.lastOpenedPage);
+        if (book.outline != null && !book.outline.isEmpty()) {
+            String chapter = "Unknown Chapter";
+            for (var item : book.outline) {
+                if (book.lastOpenedPage >= item.pageNumber) {
+                    chapter = item.title;
+                } else {
+                    break;
+                }
+            }
+            sb.append(" (").append(chapter).append(")");
+        }
+        sb.append("\n\n");
+        if (pageText != null && !pageText.trim().isEmpty() && !pageText.startsWith("Failed") && !pageText.startsWith("Invalid")) {
+            sb.append("--- BEGIN TEXTBOOK PAGE CONTEXT ---\n");
+            sb.append(pageText).append("\n");
+            sb.append("--- END TEXTBOOK PAGE CONTEXT ---\n\n");
+        }
+        if (selectedText != null && !selectedText.trim().isEmpty()) {
+            sb.append("The student has highlighted the following passage:\n");
+            sb.append("\"").append(selectedText).append("\"\n\n");
+        }
+        if (BookrData.getInstance().useTextbookOnlyResponse) {
+            sb.append("GROUNDING CONSTRAINT: Strictly answer using only facts directly mentioned in the textbook context above. Do NOT use outside knowledge. If the answer cannot be answered solely using the context above, politely explain that the textbook does not contain this information.\n\n");
+        } else {
+            sb.append("GROUNDING CONSTRAINT: Use the textbook context as your primary source of truth, but feel free to explain concepts using external knowledge, intuitive analogies, and simple examples to help the student learn.\n\n");
+        }
+        if ("Explain".equals(actionKind)) {
+            sb.append("Task: Provide a structured, clear explanation of the highlighted passage. Highlight key terms and define them. Format your response using markdown headers, bold text, and bullet points.");
+        } else if ("Summarize".equals(actionKind)) {
+            sb.append("Task: Summarize the current textbook context (or the highlighted passage if provided). Break it down into key concepts, definition lists, and a revision checklist. Format your response using markdown headers, bold text, and bullet points.");
+        } else {
+            sb.append("Student Query: ").append(query).append("\n\nTask: Answer the student's query based on the active textbook context and selected passage. Format your response using markdown headers, bold text, and bullet points.");
+        }
+        return sb.toString();
+    }
+
+    private static java.util.List<QuizQuestion> getMockQuiz(String bookTitle, String scope, int count) {
+        java.util.List<QuizQuestion> list = new java.util.ArrayList<>();
+        String b = (bookTitle == null ? "" : bookTitle).toLowerCase();
+        String s = (scope == null ? "" : scope).toLowerCase();
+        
+        if (b.contains("structure") || b.contains("algorithm") || s.contains("hash") || s.contains("collision")) {
+            list.add(new QuizQuestion(
+                "What is the load factor (λ) of a hash table?",
+                new String[]{"λ = n * m", "λ = n / m", "λ = m / n", "λ = n + m"},
+                1,
+                "Load factor is defined as λ = n / m.",
+                "The load factor measures the average occupancy of the hash table by dividing occupied slots (n) by total capacity (m)."
+            ));
+            list.add(new QuizQuestion(
+                "Which collision resolution strategy stores elements in a linked list at each index?",
+                new String[]{"Linear Probing", "Double Hashing", "Chaining", "Quadratic Probing"},
+                2,
+                "Chaining stores colliding keys in a linked list at the bucket index.",
+                "Chaining resolves collisions by appending items to a list at the bucket, avoiding primary clustering."
+            ));
+            list.add(new QuizQuestion(
+                "What is the worst-case lookup time for a hash table with chaining?",
+                new String[]{"O(1)", "O(log n)", "O(n)", "O(n log n)"},
+                2,
+                "If all keys hash to the same bucket, lookup becomes O(n).",
+                "Worst-case occurs when all items collide at the same slot, turning lookup into a linear list traversal of size n."
+            ));
+            list.add(new QuizQuestion(
+                "What is the primary drawback of linear probing?",
+                new String[]{"Memory overhead", "Primary clustering", "Complex hash function", "Unbounded chain growth"},
+                1,
+                "Linear probing tends to form contiguous blocks of occupied slots.",
+                "Primary clustering occurs when long runs of occupied slots build up, which significantly increases average search time."
+            ));
+            list.add(new QuizQuestion(
+                "What does double hashing use to resolve collisions?",
+                new String[]{"Two tables in parallel", "A second hash function to compute probe intervals", "A linked list and an array", "None of the above"},
+                1,
+                "Double hashing uses a second hash function to calculate probe step.",
+                "It probes at intervals computed by a second hash function, minimizing both primary and secondary clustering."
+            ));
+        } else if (b.contains("discrete") || b.contains("math") || s.contains("relation") || s.contains("function")) {
+            list.add(new QuizQuestion(
+                "A relation R on set A is reflexive if:",
+                new String[]{"For all a in A, (a,a) is in R", "For all a,b in A, (a,b) is in R", "For all a,b, (a,b) in R implies (b,a) in R", "None of the above"},
+                0,
+                "A relation R is reflexive if every element relates to itself.",
+                "Reflexivity requires that (a,a) belongs to the relation for every single element a in the set."
+            ));
+            list.add(new QuizQuestion(
+                "If a relation R is reflexive, symmetric, and transitive, it is called a(n):",
+                new String[]{"Partial Order", "Equivalence Relation", "Function", "Bijection"},
+                1,
+                "An equivalence relation is reflexive, symmetric, and transitive.",
+                "These three properties define an equivalence relation, partitioning the set into equivalence classes."
+            ));
+            list.add(new QuizQuestion(
+                "A function f: A -> B is injective (one-to-one) if:",
+                new String[]{"f(a1) = f(a2) implies a1 = a2", "Every element in B is mapped by some a in A", "f(a1) = f(a2) implies a1 != a2", "None of the above"},
+                0,
+                "Injection requires distinct inputs to map to distinct outputs.",
+                "An injective function never maps two distinct elements in the domain to the same element in the codomain."
+            ));
+            list.add(new QuizQuestion(
+                "A relation R is symmetric if:",
+                new String[]{"(a,b) in R implies (b,a) in R", "(a,b) in R and (b,c) in R implies (a,c) in R", "(a,a) in R", "None of the above"},
+                0,
+                "Symmetry means relation direction does not matter.",
+                "Symmetry requires that if a relates to b, then b must also relate to a."
+            ));
+            list.add(new QuizQuestion(
+                "If set A has 3 elements, how many elements are in A x A?",
+                new String[]{"3", "6", "9", "27"},
+                2,
+                "The Cartesian product A x A has |A| * |A| elements.",
+                "For a set A of size 3, the Cartesian product contains 3 * 3 = 9 ordered pairs."
+            ));
+        } else if (b.contains("operating") || b.contains("system") || s.contains("process") || s.contains("scheduling")) {
+            list.add(new QuizQuestion(
+                "Which CPU scheduling algorithm is non-preemptive and schedules jobs by arrival time?",
+                new String[]{"Round Robin", "Shortest Job First", "First-Come, First-Served", "Priority Scheduling"},
+                2,
+                "FCFS schedules processes in the order they enter the ready queue.",
+                "First-Come, First-Served is a simple, non-preemptive algorithm based on queue arrival."
+            ));
+            list.add(new QuizQuestion(
+                "What is the convoy effect in FCFS scheduling?",
+                new String[]{"Many short processes wait behind one long CPU-bound process", "CPU cache invalidation occurs frequently", "Priority inversion happens", "None of the above"},
+                0,
+                "Convoy effect refers to short processes waiting for a long process to finish.",
+                "This causes poor CPU and device utilization when a heavy process blocks the queue."
+            ));
+            list.add(new QuizQuestion(
+                "Which CPU scheduling algorithm allocates execution times in fixed time quanta?",
+                new String[]{"FCFS", "SJF", "Round Robin", "SRTF"},
+                2,
+                "Round Robin cycles through processes with a fixed time quantum.",
+                "Round Robin is preemptive, designed specifically for time-sharing systems using a quantum limit."
+            ));
+            list.add(new QuizQuestion(
+                "What is the context switching overhead of threads compared to processes?",
+                new String[]{"Threads have higher overhead", "Threads have lower overhead", "They have the same overhead", "Threads have zero overhead"},
+                1,
+                "Threads share the address space, reducing context switch overhead.",
+                "Because threads share memory pages, switching threads within the same process avoids TLB flushes and memory re-mapping."
+            ));
+            list.add(new QuizQuestion(
+                "Starvation in priority scheduling can be mitigated using which technique?",
+                new String[]{"Context switching", "Aging", "Preemption", "Increasing quantum size"},
+                1,
+                "Aging gradually increases the priority of processes waiting in the system.",
+                "Aging prevents low-priority processes from waiting indefinitely by boosting their priority over time."
+            ));
+        } else {
+            // General Fallback
+            list.add(new QuizQuestion(
+                "Which of the following is an O(log n) time complexity search algorithm?",
+                new String[]{"Linear Search", "Binary Search", "Depth First Search", "Bubble Sort"},
+                1,
+                "Binary search divides the search space in half at each step.",
+                "Binary search operates in logarithmic time by narrowing the search space by half each iteration."
+            ));
+            list.add(new QuizQuestion(
+                "What does 'gof' stand for in software engineering design patterns?",
+                new String[]{"Group of Four", "Gang of Four", "Graph of Flow", "Gathering of Functions"},
+                1,
+                "Gang of Four wrote the classic Design Patterns book.",
+                "The authors Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides are commonly called the Gang of Four."
+            ));
+            list.add(new QuizQuestion(
+                "Which memory segment stores dynamically allocated variables?",
+                new String[]{"Stack", "Heap", "Text Segment", "Data Segment"},
+                1,
+                "The Heap is used for dynamic memory allocation.",
+                "Objects allocated using 'new' or malloc are placed on the Heap, which is managed manually or via garbage collection."
+            ));
+            list.add(new QuizQuestion(
+                "Which of the following is NOT a relational database management system?",
+                new String[]{"PostgreSQL", "MySQL", "MongoDB", "Oracle DB"},
+                2,
+                "MongoDB is a document-oriented NoSQL database.",
+                "MongoDB stores data in JSON-like documents rather than traditional tables with rows and columns."
+            ));
+            list.add(new QuizQuestion(
+                "In computer networking, which layer of the OSI model handles routing?",
+                new String[]{"Data Link Layer", "Physical Layer", "Network Layer", "Transport Layer"},
+                2,
+                "The Network layer manages packet routing across nodes.",
+                "The Network Layer (Layer 3) handles addressing and forwarding of packets using IP protocols."
+            ));
+        }
+        
+        // Return sublist to match the count requested
+        if (count > list.size()) count = list.size();
+        return list.subList(0, count);
+    }
+    
+    private static String buildQuizPrompt(String bookTitle, String scope, String difficulty, int count) {
+        return "You are an expert computer science tutor. Generate a study quiz with exactly " + count + " multiple choice questions based on the book \"" + bookTitle + "\" and the chapter/topic \"" + scope + "\".\n"
+             + "The quiz difficulty should be: " + difficulty + ".\n"
+             + "You MUST return the response ONLY as a raw JSON array of objects. Each object must have the following fields:\n"
+             + "{\n"
+             + "  \"questionText\": \"The question?\",\n"
+             + "  \"choices\": [\"Option A\", \"Option B\", \"Option C\", \"Option D\"],\n"
+             + "  \"correctAnswerIndex\": 0,\n"
+             + "  \"referenceText\": \"Fact reference from textbook\",\n"
+             + "  \"explanation\": \"Detailed explanation of why this answer is correct.\"\n"
+             + "}\n"
+             + "Do not wrap in any HTML, markdown markers like ```json, or other prose. Return ONLY valid JSON.";
+    }
+
+    private static String buildDiagramPrompt(String bookTitle, String topic, String type) {
+        return "You are an expert educator. Generate a diagram of type \"" + type + "\" for the topic \"" + topic + "\" based on the textbook \"" + bookTitle + "\".\n"
+             + "Format the output ONLY as a raw JSON object matching this structure:\n"
+             + "{\n"
+             + "  \"nodes\": [\n"
+             + "    {\"id\": \"node1\", \"label\": \"Step 1\", \"x\": 50, \"y\": 150, \"width\": 100, \"height\": 40, \"colorHex\": \"#DBEAFE\"}\n"
+             + "  ],\n"
+             + "  \"edges\": [\n"
+             + "    {\"fromNodeId\": \"node1\", \"toNodeId\": \"node2\", \"label\": \"next\"}\n"
+             + "  ]\n"
+             + "}\n"
+             + "Make sure nodes are positioned within a canvas size of 500x320 so they do not overlap. Node labels should be short (1-3 words).\n"
+             + "Return ONLY valid JSON. Do not include markdown formatting, backticks, or prefix/suffix text.";
+    }
+
+    private static DiagramData getMockDiagram(String bookTitle, String topic, String type) {
+        DiagramData data = new DiagramData();
+        String b = (bookTitle == null ? "" : bookTitle).toLowerCase();
+        String t = (topic == null ? "" : topic).toLowerCase();
+        
+        if (t.contains("chaining") || t.contains("collision") || t.contains("hash") || b.contains("structure") || b.contains("algorithm")) {
+            // Draw Collision Resolution Chaining Flowchart
+            data.nodes.add(new DiagramNode("n1", "Input Key", 20, 140, 90, 40, "#DBEAFE"));
+            data.nodes.add(new DiagramNode("n2", "Hash Func", 130, 140, 90, 40, "#DCFCE7"));
+            data.nodes.add(new DiagramNode("n3", "Occupied?", 240, 130, 100, 60, "#FEF3C7"));
+            data.nodes.add(new DiagramNode("n4", "Chaining List", 370, 70, 110, 40, "#FBCFE8"));
+            data.nodes.add(new DiagramNode("n5", "Insert Slot", 370, 210, 110, 40, "#E0F2FE"));
+            
+            data.edges.add(new DiagramEdge("n1", "n2", ""));
+            data.edges.add(new DiagramEdge("n2", "n3", ""));
+            data.edges.add(new DiagramEdge("n3", "n4", "Yes"));
+            data.edges.add(new DiagramEdge("n3", "n5", "No"));
+        } else if (t.contains("bst") || t.contains("tree") || b.contains("math") || b.contains("discrete")) {
+            // Draw Binary Tree diagram
+            data.nodes.add(new DiagramNode("root", "Root: 45", 210, 30, 80, 40, "#DBEAFE"));
+            data.nodes.add(new DiagramNode("l1", "Left: 23", 110, 110, 80, 40, "#DCFCE7"));
+            data.nodes.add(new DiagramNode("r1", "Right: 78", 310, 110, 80, 40, "#DCFCE7"));
+            data.nodes.add(new DiagramNode("l2", "Left: 12", 40, 190, 80, 40, "#E0F2FE"));
+            data.nodes.add(new DiagramNode("r2", "Right: 90", 380, 190, 80, 40, "#E0F2FE"));
+            
+            data.edges.add(new DiagramEdge("root", "l1", ""));
+            data.edges.add(new DiagramEdge("root", "r1", ""));
+            data.edges.add(new DiagramEdge("l1", "l2", ""));
+            data.edges.add(new DiagramEdge("r1", "r2", ""));
+        } else if (t.contains("process") || t.contains("scheduling") || b.contains("operating")) {
+            // Draw Process Lifecycle State Transition
+            data.nodes.add(new DiagramNode("new", "New State", 20, 140, 80, 40, "#F3F4F6"));
+            data.nodes.add(new DiagramNode("ready", "Ready Queue", 120, 140, 90, 40, "#DBEAFE"));
+            data.nodes.add(new DiagramNode("running", "Running CPU", 230, 140, 95, 40, "#DCFCE7"));
+            data.nodes.add(new DiagramNode("waiting", "Waiting I/O", 170, 220, 90, 40, "#FEF3C7"));
+            data.nodes.add(new DiagramNode("term", "Terminated", 360, 140, 95, 40, "#FBCFE8"));
+            
+            data.edges.add(new DiagramEdge("new", "ready", ""));
+            data.edges.add(new DiagramEdge("ready", "running", "Dispatch"));
+            data.edges.add(new DiagramEdge("running", "ready", "Interrupt"));
+            data.edges.add(new DiagramEdge("running", "waiting", "Event Wait"));
+            data.edges.add(new DiagramEdge("waiting", "ready", "Event Done"));
+            data.edges.add(new DiagramEdge("running", "term", "Exit"));
+        } else {
+            // General Concept Flowchart
+            data.nodes.add(new DiagramNode("start", "Start Topic", 40, 140, 100, 40, "#DBEAFE"));
+            data.nodes.add(new DiagramNode("proc", "Study Concept", 190, 140, 110, 40, "#DCFCE7"));
+            data.nodes.add(new DiagramNode("end", "Mastery", 340, 140, 100, 40, "#FEF3C7"));
+            
+            data.edges.add(new DiagramEdge("start", "proc", "learn"));
+            data.edges.add(new DiagramEdge("proc", "end", "test"));
+        }
+        return data;
+    }
+}

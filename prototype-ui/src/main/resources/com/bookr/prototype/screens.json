@@ -1,0 +1,234 @@
+[
+  {
+    "number": 1,
+    "slug": "startup_loading",
+    "title": "Startup Loading",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\01_startup_loading.png",
+    "width": 1672,
+    "height": 941
+  },
+  {
+    "number": 2,
+    "slug": "login",
+    "title": "Login",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\02_login.png",
+    "width": 1431,
+    "height": 767
+  },
+  {
+    "number": 3,
+    "slug": "register",
+    "title": "Register",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\03_register.png",
+    "width": 1672,
+    "height": 941
+  },
+  {
+    "number": 4,
+    "slug": "password_reset",
+    "title": "Password Reset",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\04_password_reset.png",
+    "width": 1672,
+    "height": 941
+  },
+  {
+    "number": 5,
+    "slug": "profile_account_settings",
+    "title": "Profile Account Settings",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\05_profile_account_settings.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 6,
+    "slug": "dashboard",
+    "title": "Dashboard",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\06_dashboard.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 7,
+    "slug": "upload_textbook",
+    "title": "Upload Textbook",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\07_upload_textbook.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 8,
+    "slug": "processing_progress",
+    "title": "Processing Progress",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\08_processing_progress.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 9,
+    "slug": "processing_failed",
+    "title": "Processing Failed",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\09_processing_failed.png",
+    "width": 1672,
+    "height": 941
+  },
+  {
+    "number": 10,
+    "slug": "book_details_continue_study",
+    "title": "Book Details Continue Study",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\10_book_details_continue_study.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 11,
+    "slug": "main_pdf_reader",
+    "title": "Main PDF Reader",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\11_main_pdf_reader.png",
+    "width": 1105,
+    "height": 542
+  },
+  {
+    "number": 12,
+    "slug": "auto_generated_index",
+    "title": "Auto Generated Index",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\12_auto_generated_index.png",
+    "width": 1268,
+    "height": 714
+  },
+  {
+    "number": 13,
+    "slug": "text_selection_context_menu",
+    "title": "Text Selection Context Menu",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\13_text_selection_context_menu.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 14,
+    "slug": "search_inside_book",
+    "title": "Search Inside Book",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\14_search_inside_book.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 15,
+    "slug": "image_diagram_table_viewer",
+    "title": "Image Diagram Table Viewer",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\15_image_diagram_table_viewer.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 16,
+    "slug": "ai_explain",
+    "title": "AI Explain",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\16_ai_explain.png",
+    "width": 1286,
+    "height": 724
+  },
+  {
+    "number": 17,
+    "slug": "ai_ask_chat",
+    "title": "AI Ask Chat",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\17_ai_ask_chat.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 18,
+    "slug": "ai_summarize",
+    "title": "AI Summarize",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\18_ai_summarize.png",
+    "width": 1352,
+    "height": 761
+  },
+  {
+    "number": 19,
+    "slug": "quiz_generation_setup",
+    "title": "Quiz Generation Setup",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\19_quiz_generation_setup.png",
+    "width": 1194,
+    "height": 672
+  },
+  {
+    "number": 20,
+    "slug": "quiz_taking",
+    "title": "Quiz Taking",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\20_quiz_taking.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 21,
+    "slug": "quiz_results_grading",
+    "title": "Quiz Results Grading",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\21_quiz_results_grading.png",
+    "width": 1362,
+    "height": 767
+  },
+  {
+    "number": 22,
+    "slug": "generate_visual",
+    "title": "Generate Visual",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\22_generate_visual.png",
+    "width": 1282,
+    "height": 721
+  },
+  {
+    "number": 23,
+    "slug": "ai_context_scope_selection",
+    "title": "AI Context Scope Selection",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\23_ai_context_scope_selection.png",
+    "width": 1314,
+    "height": 739
+  },
+  {
+    "number": 24,
+    "slug": "notifications_panel",
+    "title": "Notifications Panel",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\24_notifications_panel.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 25,
+    "slug": "settings",
+    "title": "Settings",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\25_settings.png",
+    "width": 1226,
+    "height": 690
+  },
+  {
+    "number": 26,
+    "slug": "empty_states",
+    "title": "Empty States",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\26_empty_states.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 27,
+    "slug": "library",
+    "title": "Library",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\27_library.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 28,
+    "slug": "recent_books",
+    "title": "Recent Books",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\28_recent_books.png",
+    "width": 1431,
+    "height": 806
+  },
+  {
+    "number": 29,
+    "slug": "dropdown_menu",
+    "title": "Dropdown Menu",
+    "wireframe": "C:\\Users\\batata\\Desktop\\my_space\\work\\mohammad_zuj\\prototype_work\\reference_wireframes\\29_dropdown_menu.png",
+    "width": 1431,
+    "height": 806
+  }
+]

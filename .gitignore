@@ -1,0 +1,63 @@
+# Maven
+target/
+*.releaseBackup
+pom.xml.tag
+pom.xml.next
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.restore
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# Eclipse
+.settings/
+.project
+.classpath
+.factorypath
+
+# NetBeans
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+# OS/System files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+.toast
+.cache/
+.pytest_cache/
+.mypy_cache/
+
+# Local databases and runtime state
+data.json
+*.log
+*.tmp
+temp_pdf_cache/
+
+# Document artifacts / generation tools (if not intended for repository)
+# (Adjust as needed if you wish to upload your report Word document to GitHub)
+# Mohammad_wajdi_oweineh.pdf
+# Mohammad_wajdi_oweineh.docx
